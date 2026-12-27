@@ -1,0 +1,980 @@
+From bd9fa9f499ae2c9fd57b78532964ebb6c909ebff Mon Sep 17 00:00:00 2001
+From: omena <302196671+ypernicosis@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 18:50:44 +0000
+Subject: [PATCH 4/4] input: touchscreen: add FocalTech FT8006S_AA SPI
+ touchscreen driver
+
+Add a mainline driver for the FocalTech FT8006S_AA touchscreen found on the DSBJ panel variant of the Motorola Moto G9 Power (cebu), connected to SPI0 (IRQ GPIO 67, reset GPIO 66, 8 MHz).
+
+The controller is a firmware-less ("0flash") part: after reset it comes up in ROM boot mode and the firmware from /vendor/firmware/focaltech_ts_fw_dsbj.bin has to be downloaded into PRAM, verified with the on-chip ECC engine and started before touch reports become available. The protocol handling (SPI v1.1 status/command/data packages with CRC-16 Kermit, PRAM writes, ECC calculation and start) is ported from the downstream Motorola/FocalTech driver (focaltech_0flash_mmi), and touch reports are parsed as 10-point protocol B from register 0x01 on every falling-edge interrupt.
+
+The firmware file is extracted from the phone by mobile/scripts/extract-vendor-firmware.sh and installed in /lib/firmware/qcom/sm6115/Motorola/cebu/. This driver has been compile-tested only, hardware validation is still pending.
+
+Signed-off-by: omena <302196671+ypernicosis@users.noreply.github.com>
+---
+ .../touchscreen/focaltech,ft8006s-ts.yaml     |  75 ++
+ MAINTAINERS                                   |   2 +
+ drivers/input/touchscreen/Kconfig             |  14 +
+ drivers/input/touchscreen/Makefile            |   1 +
+ .../input/touchscreen/focaltech-ft8006s-ts.c  | 815 ++++++++++++++++++
+ 5 files changed, 907 insertions(+)
+ create mode 100644 Documentation/devicetree/bindings/input/touchscreen/focaltech,ft8006s-ts.yaml
+ create mode 100644 drivers/input/touchscreen/focaltech-ft8006s-ts.c
+
+diff --git a/Documentation/devicetree/bindings/input/touchscreen/focaltech,ft8006s-ts.yaml b/Documentation/devicetree/bindings/input/touchscreen/focaltech,ft8006s-ts.yaml
+new file mode 100644
+index 000000000..859593192
+--- /dev/null
++++ b/Documentation/devicetree/bindings/input/touchscreen/focaltech,ft8006s-ts.yaml
+@@ -0,0 +1,75 @@
++# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
++%YAML 1.2
++---
++$id: http://devicetree.org/schemas/input/touchscreen/focaltech,ft8006s-ts.yaml#
++$schema: http://devicetree.org/meta-schemas/core.yaml#
++
++title: FocalTech FT8006S_AA SPI Touchscreen Controller
++
++maintainers:
++  - Devuan Mobile maintainers <ypernicosis@users.noreply.github.com>
++
++description:
++  FocalTech FT8006S_AA ("0flash") touchscreen controller connected over SPI.
++  The controller has no internal flash: the driver downloads the firmware
++  named by firmware-name into PRAM and verifies it with the on-chip ECC.
++
++allOf:
++  - $ref: touchscreen.yaml#
++  - $ref: /schemas/spi/spi-peripheral-props.yaml#
++
++properties:
++  compatible:
++    const: focaltech,ft8006s-ts
++
++  reg:
++    maxItems: 1
++
++  interrupts:
++    maxItems: 1
++
++  reset-gpios:
++    maxItems: 1
++
++  vcc-supply: true
++  iovcc-supply: true
++
++  panel:
++    $ref: /schemas/types.yaml#/definitions/phandle
++    description: Phandle to the MIPI-DSI panel this touchscreen belongs to.
++
++  firmware-name:
++    maxItems: 1
++    description:
++      Firmware file downloaded into PRAM at probe time.
++
++required:
++  - compatible
++  - reg
++  - interrupts
++  - reset-gpios
++  - firmware-name
++
++unevaluatedProperties: false
++
++examples:
++  - |
++    #include <dt-bindings/gpio/gpio.h>
++    #include <dt-bindings/interrupt-controller/arm-gic.h>
++    spi {
++        #address-cells = <1>;
++        #size-cells = <0>;
++        touchscreen@0 {
++            compatible = "focaltech,ft8006s-ts";
++            reg = <0>;
++            spi-max-frequency = <8000000>;
++            interrupts-extended = <&tlmm 67 IRQ_TYPE_EDGE_FALLING>;
++            reset-gpios = <&tlmm 66 GPIO_ACTIVE_LOW>;
++            vcc-supply = <&pmi632_lcdb_ldo>;
++            iovcc-supply = <&pm6125_l9a>;
++            firmware-name = "qcom/sm6115/Motorola/cebu/focaltech_ts_fw_dsbj.bin";
++            touchscreen-size-x = <720>;
++            touchscreen-size-y = <1640>;
++        };
++    };
++...
+diff --git a/MAINTAINERS b/MAINTAINERS
+index bac1020b7..c22f2cc33 100644
+--- a/MAINTAINERS
++++ b/MAINTAINERS
+@@ -10732,8 +10732,10 @@ FOCALTECH FT8006S (DSBJ) PANEL AND MOTO G9 POWER (CEBU) DTS
+ M:	Devuan Mobile maintainers <ypernicosis@users.noreply.github.com>
+ S:	Maintained
+ F:	Documentation/devicetree/bindings/display/panel/focaltech,ft8006s-dsbj.yaml
++F:	Documentation/devicetree/bindings/input/touchscreen/focaltech,ft8006s-ts.yaml
+ F:	arch/arm64/boot/dts/qcom/sm6115-motorola-cebu-dsbj.dts
+ F:	drivers/gpu/drm/panel/panel-focaltech-ft8006s.c
++F:	drivers/input/touchscreen/focaltech-ft8006s-ts.c
+ 
+ FREESCALE CAAM (Cryptographic Acceleration and Assurance Module) DRIVER
+ M:	Horia Geantă <horia.geanta@nxp.com>
+diff --git a/drivers/input/touchscreen/Kconfig b/drivers/input/touchscreen/Kconfig
+index 86c92af9e..7aa5893bc 100644
+--- a/drivers/input/touchscreen/Kconfig
++++ b/drivers/input/touchscreen/Kconfig
+@@ -693,6 +693,20 @@ config TOUCHSCREEN_MTOUCH
+ 	  module will be called mtouch.
+ 
+ 
++config TOUCHSCREEN_FOCALTECH_FT8006S
++	tristate "FocalTech FT8006S_AA SPI touchscreen"
++	depends on SPI
++	depends on OF
++	help
++	  Say Y here if you have a FocalTech FT8006S_AA ("0flash") touchscreen
++	  connected over SPI, as found in the Motorola Moto G9 Power (DSBJ
++	  panel variant). The controller has no internal flash: the driver
++	  downloads firmware to PRAM, checks it with the on-chip ECC engine and
++	  then reports multitouch events over the input subsystem.
++
++	  To compile this driver as a module, choose M here: the module will be
++	  called focaltech-ft8006s-ts.
++
+ config TOUCHSCREEN_NOVATEK_NVT_TS_CORE
+ 	tristate
+ 	depends on DRM || !DRM
+diff --git a/drivers/input/touchscreen/Makefile b/drivers/input/touchscreen/Makefile
+index 13ccce18e..e0dd173d8 100644
+--- a/drivers/input/touchscreen/Makefile
++++ b/drivers/input/touchscreen/Makefile
+@@ -68,6 +68,7 @@ obj-$(CONFIG_TOUCHSCREEN_MIGOR)		+= migor_ts.o
+ obj-$(CONFIG_TOUCHSCREEN_MMS114)	+= mms114.o
+ obj-$(CONFIG_TOUCHSCREEN_MSG2638)	+= msg2638.o
+ obj-$(CONFIG_TOUCHSCREEN_MTOUCH)	+= mtouch.o
++obj-$(CONFIG_TOUCHSCREEN_FOCALTECH_FT8006S)	+= focaltech-ft8006s-ts.o
+ obj-$(CONFIG_TOUCHSCREEN_NOVATEK_NVT_TS_CORE)	+= novatek-nvt-ts-core.o
+ obj-$(CONFIG_TOUCHSCREEN_NOVATEK_NVT_TS_I2C)	+= novatek-nvt-ts-i2c.o
+ obj-$(CONFIG_TOUCHSCREEN_NOVATEK_NVT_TS_SPI)	+= novatek-nvt-ts-spi.o
+diff --git a/drivers/input/touchscreen/focaltech-ft8006s-ts.c b/drivers/input/touchscreen/focaltech-ft8006s-ts.c
+new file mode 100644
+index 000000000..32a5586dc
+--- /dev/null
++++ b/drivers/input/touchscreen/focaltech-ft8006s-ts.c
+@@ -0,0 +1,815 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * FocalTech FT8006S_AA ("0flash") SPI touchscreen driver.
++ *
++ * Found on the DSBJ panel variant of the Motorola Moto G9 Power (cebu).
++ * Ported to the mainline input/spi subsystems from the downstream Motorola
++ * driver (drivers/input/touchscreen/focaltech_0flash_mmi: focaltech_spi_v1_1.c,
++ * focaltech_flash_ft8006s.c and the report parser of focaltech_core.c),
++ * Copyright (c) 2012-2019 Focaltech Ltd.
++ *
++ * The FT8006S_AA has no internal flash: after reset it comes up in ROM boot
++ * mode (chip id 0x86 0x32).  The driver downloads the panel firmware
++ * (focaltech_ts_fw_dsbj.bin, extracted from the phone's /vendor/firmware)
++ * into PRAM, verifies it with the on-chip ECC engine, starts it and then
++ * reads touch reports (10-finger protocol B) from register 0x01 on every
++ * interrupt.
++ *
++ * This driver has been compile-tested only and not yet validated on hardware.
++ */
++
++#include <linux/bitops.h>
++#include <linux/delay.h>
++#include <linux/device.h>
++#include <linux/firmware.h>
++#include <linux/gpio/consumer.h>
++#include <linux/input.h>
++#include <linux/input/mt.h>
++#include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/of.h>
++#include <linux/regulator/consumer.h>
++#include <linux/spi/spi.h>
++
++/* --- FocalTech SPI protocol v1.1 ------------------------------------- */
++#define FTS_STATUS_PACKAGE		0x05
++#define FTS_COMMAND_PACKAGE		0xC0
++#define FTS_DATA_PACKAGE		0x3F
++#define FTS_BUSY_QUERY_TIMEOUT		100
++#define FTS_BUSY_QUERY_DELAY_US		150
++#define FTS_CS_HIGH_DELAY_US		150
++#define FTS_DELAY_AFTER_FIRST_BYTE_US	30
++#define FTS_DATA_CRC_EN			0x20
++#define FTS_WRITE_CMD			0x00
++#define FTS_READ_CMD			(0x80 | FTS_DATA_CRC_EN)
++#define FTS_SPI_BUF_LEN			(33 * 1024)
++
++/* --- Registers / commands -------------------------------------------- */
++#define FTS_CMD_START1			0x55
++#define FTS_CMD_START2			0xAA
++#define FTS_CMD_START_DELAY_MS		10
++#define FTS_CMD_READ_ID			0x90
++#define FTS_REG_CHIP_ID			0xA3
++#define FTS_CHIP_ID_H			0x86
++#define FTS_CHIP_ID_L			0x32
++#define FTS_CMD_TOUCH_DATA		0x01
++#define FTS_REPORT_READ_LEN		90
++#define FTS_MAX_POINTS			10
++#define FTS_MAX_ID			0x0A
++
++/* --- Firmware download (focaltech_flash_ft8006s.c) ------------------- */
++#define FTS_ROMBOOT_CMD_SET_PRAM_ADDR	0xAD
++#define FTS_ROMBOOT_CMD_SET_PRAM_ADDR_LEN 4
++#define FTS_ROMBOOT_CMD_WRITE		0xAE
++#define FTS_ROMBOOT_CMD_START_APP	0x08
++#define FTS_ROMBOOT_CMD_ECC		0xCC
++#define FTS_ROMBOOT_CMD_ECC_NEW_LEN	7
++#define FTS_ROMBOOT_CMD_ECC_FINISH	0xCE
++#define FTS_ROMBOOT_CMD_ECC_FINISH_OK	0xA5
++#define FTS_ROMBOOT_CMD_ECC_READ	0xCD
++#define FTS_ECC_FINISH_TIMEOUT		100
++#define FTS_PRAM_SADDR			0x000000
++#define FTS_CMD_WRITE_LEN		6
++#define FTS_FLASH_PACKET_LENGTH_SPI	(32 * 1024 - 16)
++#define FTS_FLASH_DELAY_INIT_MS		12
++#define FTS_UPGRADE_LOOP		30
++#define FTS_MIN_LEN			0x120
++#define FTS_MAX_LEN_FILE		(128 * 1024)
++#define FTS_MAX_LEN_APP			(64 * 1024)
++#define FTS_MAX_LEN_APP_PARAMS		(32 * 1024)
++#define FTS_APP_INFO_OFFSET		0x100
++#define FTS_ECC_LENGTH_MAX		(128 * 1024)
++#define AL2_FCS_COEF			((1 << 15) + (1 << 10) + (1 << 3))
++
++#define FTS_DEFAULT_FIRMWARE		"qcom/sm6115/Motorola/cebu/focaltech_ts_fw_dsbj.bin"
++
++struct fts_ts {
++	struct device *dev;
++	struct spi_device *spi;
++	struct input_dev *input;
++	struct gpio_desc *reset_gpio;
++	struct regulator_bulk_data supplies[2];
++	struct mutex bus_lock;	/* serialises register/SPI accesses */
++	u8 *tx_buf;
++	u8 *rx_buf;
++	u8 *report;		/* FTS_REPORT_READ_LEN bytes */
++	unsigned long touchs;	/* bitmap of slots currently down */
++	bool fw_running;
++};
++
++static const struct regulator_bulk_data fts_supplies[] = {
++	{ .supply = "vcc", .init_load_uA = 100000 },
++	{ .supply = "iovcc", .init_load_uA = 62000 },
++};
++
++/* ---------------------------------------------------------------- CRC */
++static u16 fts_crc16_kermit(const u8 *data, size_t len)
++{
++	u16 crc = 0xFFFF;
++	size_t i;
++	int j;
++
++	for (i = 0; i < len; i++) {
++		crc ^= data[i];
++		for (j = 0; j < 8; j++) {
++			if (crc & 0x01)
++				crc = (crc >> 1) ^ 0x8408;
++			else
++				crc >>= 1;
++		}
++	}
++	return crc;
++}
++
++static int fts_rdata_check(const u8 *rdata, u32 rlen)
++{
++	u16 crc_calc = fts_crc16_kermit(rdata, rlen - 2);
++	u16 crc_read = (u16)rdata[rlen - 2] | ((u16)rdata[rlen - 1] << 8);
++
++	return crc_calc == crc_read ? 0 : -EIO;
++}
++
++/* ---------------------------------------------------------------- SPI */
++static int fts_spi_transfer(struct fts_ts *ts, u32 len)
++{
++	struct spi_transfer xfer[2] = {};
++	struct spi_message msg;
++	int ret;
++
++	if (!len || len > FTS_SPI_BUF_LEN)
++		return -EINVAL;
++
++	spi_message_init(&msg);
++	xfer[0].tx_buf = &ts->tx_buf[0];
++	xfer[0].rx_buf = &ts->rx_buf[0];
++	xfer[0].len = 1;
++	xfer[0].delay.value = FTS_DELAY_AFTER_FIRST_BYTE_US;
++	xfer[0].delay.unit = SPI_DELAY_UNIT_USECS;
++	spi_message_add_tail(&xfer[0], &msg);
++
++	if (len > 1) {
++		xfer[1].tx_buf = &ts->tx_buf[1];
++		xfer[1].rx_buf = &ts->rx_buf[1];
++		xfer[1].len = len - 1;
++		spi_message_add_tail(&xfer[1], &msg);
++	}
++
++	ret = spi_sync(ts->spi, &msg);
++	if (ret)
++		return ret;
++	udelay(FTS_CS_HIGH_DELAY_US);
++	return 0;
++}
++
++static int fts_wait_idle(struct fts_ts *ts)
++{
++	u8 idle = ts->fw_running ? 0x01 : 0x00;
++	int i, status = 0xFF;
++
++	ts->tx_buf[0] = FTS_STATUS_PACKAGE;
++	ts->tx_buf[1] = 0;
++	for (i = 0; i < FTS_BUSY_QUERY_TIMEOUT; i++) {
++		udelay(FTS_BUSY_QUERY_DELAY_US);
++		if (fts_spi_transfer(ts, 2) < 0)
++			continue;
++		status = ts->rx_buf[1];
++		if ((status & 0x81) == idle)
++			return status;
++	}
++	return -EIO;
++}
++
++static int fts_cmdpkg_write(struct fts_ts *ts, u8 ctrl, const u8 *cmd, u32 cmdlen)
++{
++	if (!cmd || !cmdlen || cmdlen > 15)
++		return -EINVAL;
++
++	ts->tx_buf[0] = FTS_COMMAND_PACKAGE;
++	ts->tx_buf[1] = ctrl | (cmdlen & 0x0F);
++	memcpy(&ts->tx_buf[2], cmd, cmdlen);
++	return fts_spi_transfer(ts, 2 + cmdlen);
++}
++
++/* Caller must hold ts->bus_lock. */
++static int fts_boot_write(struct fts_ts *ts, const u8 *cmd, u32 cmdlen,
++			  const u8 *data, u32 datalen)
++{
++	u8 tmpcmd[16] = { 0 };
++	int ret;
++
++	if (!cmd || !cmdlen || cmdlen > 12)
++		return -EINVAL;
++
++	ret = fts_wait_idle(ts);
++	if (ret < 0)
++		return ret;
++
++	memcpy(tmpcmd, cmd, cmdlen);
++	if (ts->fw_running && data && datalen) {
++		tmpcmd[cmdlen++] = (datalen >> 8) & 0xFF;
++		tmpcmd[cmdlen++] = datalen & 0xFF;
++	}
++
++	ret = fts_cmdpkg_write(ts, FTS_WRITE_CMD, tmpcmd, cmdlen);
++	if (ret < 0)
++		return ret;
++
++	if (data && datalen) {
++		ret = fts_wait_idle(ts);
++		if (ret < 0)
++			return ret;
++		if (1 + datalen > FTS_SPI_BUF_LEN)
++			return -EINVAL;
++		ts->tx_buf[0] = FTS_DATA_PACKAGE;
++		memcpy(&ts->tx_buf[1], data, datalen);
++		ret = fts_spi_transfer(ts, 1 + datalen);
++	}
++
++	return ret;
++}
++
++static int fts_write(struct fts_ts *ts, const u8 *writebuf, u32 writelen)
++{
++	const u8 *cmd, *data;
++	u32 cmdlen, datalen;
++	int ret;
++
++	if (!writebuf || !writelen)
++		return -EINVAL;
++
++	if (writelen == 1) {
++		cmd = writebuf;
++		cmdlen = 1;
++		data = NULL;
++		datalen = 0;
++	} else {
++		cmd = writebuf;
++		cmdlen = 1;
++		if (!ts->fw_running) {
++			if (writebuf[0] == 0xAE || writebuf[0] == 0x85 ||
++			    writebuf[0] == 0xF2)
++				cmdlen = 6;
++			else if (writebuf[0] == 0xCC)
++				cmdlen = 7;
++		}
++		if (writelen < cmdlen)
++			return -EINVAL;
++		data = writebuf + cmdlen;
++		datalen = writelen - cmdlen;
++	}
++
++	mutex_lock(&ts->bus_lock);
++	ret = fts_boot_write(ts, cmd, cmdlen, data, datalen);
++	mutex_unlock(&ts->bus_lock);
++	return ret;
++}
++
++static int fts_read(struct fts_ts *ts, const u8 *cmd, u32 cmdlen,
++		    u8 *data, u32 datalen)
++{
++	u32 txlen;
++	int ret = 0;
++
++	mutex_lock(&ts->bus_lock);
++
++	if (cmd && cmdlen) {
++		u8 tmpcmd[8] = { 0 };
++
++		ret = fts_wait_idle(ts);
++		if (ret < 0)
++			goto out;
++
++		if (cmdlen > 4) {
++			ret = -EINVAL;
++			goto out;
++		}
++		memcpy(tmpcmd, cmd, cmdlen);
++		if (ts->fw_running) {
++			tmpcmd[cmdlen++] = (datalen >> 8) & 0xFF;
++			tmpcmd[cmdlen++] = datalen & 0xFF;
++		}
++		ret = fts_cmdpkg_write(ts, FTS_READ_CMD, tmpcmd, cmdlen);
++		if (ret < 0)
++			goto out;
++
++		ret = fts_wait_idle(ts);
++		if (ret < 0)
++			goto out;
++	}
++
++	if (data && datalen) {
++		txlen = 1 + datalen + 2;	/* data package + CRC */
++		if (txlen > FTS_SPI_BUF_LEN) {
++			ret = -EINVAL;
++			goto out;
++		}
++		ts->tx_buf[0] = FTS_DATA_PACKAGE;
++		memset(&ts->tx_buf[1], 0, txlen - 1);
++		ret = fts_spi_transfer(ts, txlen);
++		if (ret < 0)
++			goto out;
++		memcpy(data, &ts->rx_buf[1], datalen);
++		ret = fts_rdata_check(&ts->rx_buf[1], datalen + 2);
++		if (ret < 0)
++			dev_dbg_ratelimited(ts->dev, "read data CRC error\n");
++	}
++
++out:
++	mutex_unlock(&ts->bus_lock);
++	return ret;
++}
++
++static int fts_write_reg(struct fts_ts *ts, u8 addr, u8 value)
++{
++	u8 buf[2] = { addr, value };
++
++	return fts_write(ts, buf, 2);
++}
++
++static int fts_read_reg(struct fts_ts *ts, u8 addr, u8 *value)
++{
++	return fts_read(ts, &addr, 1, value, 1);
++}
++
++/* -------------------------------------------------------------- reset */
++static void fts_reset(struct fts_ts *ts, unsigned int delay_ms)
++{
++	/* reset-gpios is GPIO_ACTIVE_LOW: logical 1 asserts reset */
++	gpiod_set_value_cansleep(ts->reset_gpio, 1);
++	msleep(5);
++	gpiod_set_value_cansleep(ts->reset_gpio, 0);
++	if (delay_ms)
++		msleep(delay_ms);
++}
++
++static int fts_read_id(struct fts_ts *ts, u8 id[2])
++{
++	u8 cmd = FTS_CMD_READ_ID;
++
++	return fts_read(ts, &cmd, 1, id, 2);
++}
++
++static int fts_check_bootid(struct fts_ts *ts)
++{
++	u8 id[2] = { 0 };
++	int ret;
++
++	ret = fts_read_id(ts, id);
++	if (ret < 0)
++		return ret;
++	if (id[0] == FTS_CHIP_ID_H && id[1] == FTS_CHIP_ID_L)
++		return 0;
++	return -EIO;
++}
++
++/* --------------------------------------------------- firmware download */
++static int fts_dpram_write(struct fts_ts *ts, u32 saddr, const u8 *buf,
++			   u32 len, bool wpram)
++{
++	u32 baseaddr = wpram ? FTS_PRAM_SADDR : 0xD00000;
++	u32 packet_size = FTS_FLASH_PACKET_LENGTH_SPI;
++	u32 packet_number, remainder, packet_len, i, offset, addr;
++	u8 *cmd;
++	int ret = 0;
++
++	if (!buf)
++		return -EINVAL;
++	if (len < FTS_MIN_LEN || len > FTS_MAX_LEN_APP)
++		return -EINVAL;
++
++	cmd = kvmalloc(packet_size + FTS_CMD_WRITE_LEN, GFP_KERNEL);
++	if (!cmd)
++		return -ENOMEM;
++	memset(cmd, 0, packet_size + FTS_CMD_WRITE_LEN);
++
++	packet_number = len / packet_size;
++	remainder = len % packet_size;
++	if (remainder)
++		packet_number++;
++	packet_len = packet_size;
++
++	for (i = 0; i < packet_number; i++) {
++		offset = i * packet_size;
++		addr = saddr + offset + baseaddr;
++		if (i == packet_number - 1 && remainder)
++			packet_len = remainder;
++
++		cmd[0] = FTS_ROMBOOT_CMD_SET_PRAM_ADDR;
++		cmd[1] = (addr >> 16) & 0xFF;
++		cmd[2] = (addr >> 8) & 0xFF;
++		cmd[3] = addr & 0xFF;
++		ret = fts_write(ts, cmd, FTS_ROMBOOT_CMD_SET_PRAM_ADDR_LEN);
++		if (ret < 0)
++			break;
++
++		cmd[0] = FTS_ROMBOOT_CMD_WRITE;
++		memcpy(&cmd[1], buf + offset, packet_len);
++		ret = fts_write(ts, cmd, 1 + packet_len);
++		if (ret < 0)
++			break;
++	}
++
++	kvfree(cmd);
++	return ret;
++}
++
++static int fts_ecc_cal_tp(struct fts_ts *ts, u32 ecc_saddr, u32 ecc_len,
++			  u16 *ecc_value)
++{
++	u8 cmd[FTS_ROMBOOT_CMD_ECC_NEW_LEN] = { 0 };
++	u8 value[2] = { 0 };
++	int ret, i;
++
++	cmd[0] = FTS_ROMBOOT_CMD_ECC;
++	cmd[1] = (ecc_saddr >> 16) & 0xFF;
++	cmd[2] = (ecc_saddr >> 8) & 0xFF;
++	cmd[3] = ecc_saddr & 0xFF;
++	cmd[4] = (ecc_len >> 16) & 0xFF;
++	cmd[5] = (ecc_len >> 8) & 0xFF;
++	cmd[6] = ecc_len & 0xFF;
++
++	ret = fts_write(ts, cmd, FTS_ROMBOOT_CMD_ECC_NEW_LEN);
++	if (ret < 0)
++		return ret;
++	mdelay(2);
++
++	cmd[0] = FTS_ROMBOOT_CMD_ECC_FINISH;
++	for (i = 0; i < FTS_ECC_FINISH_TIMEOUT; i++) {
++		ret = fts_read(ts, cmd, 1, value, 1);
++		if (ret < 0)
++			return ret;
++		if (value[0] == FTS_ROMBOOT_CMD_ECC_FINISH_OK)
++			break;
++		mdelay(1);
++	}
++	if (i >= FTS_ECC_FINISH_TIMEOUT)
++		return -EIO;
++
++	cmd[0] = FTS_ROMBOOT_CMD_ECC_READ;
++	ret = fts_read(ts, cmd, 1, value, 2);
++	if (ret < 0)
++		return ret;
++	*ecc_value = ((u16)value[0] << 8) + value[1];
++	return 0;
++}
++
++static void fts_ecc_cal_host(const u8 *data, u32 data_len, u16 *ecc_value)
++{
++	u16 ecc = 0, i, j;
++
++	for (i = 0; i < data_len; i += 2) {
++		ecc ^= ((u16)data[i] << 8) | data[i + 1];
++		for (j = 0; j < 16; j++) {
++			if (ecc & 0x01)
++				ecc = (ecc >> 1) ^ AL2_FCS_COEF;
++			else
++				ecc >>= 1;
++		}
++	}
++	*ecc_value = ecc & 0xFFFF;
++}
++
++static int fts_ecc_check(struct fts_ts *ts, const u8 *buf, u32 len,
++			 u32 ecc_saddr)
++{
++	u32 packet_size = FTS_ECC_LENGTH_MAX;
++	u32 packet_number = len / packet_size;
++	u32 packet_remainder = len % packet_size;
++	u32 packet_length = packet_size, offset = 0;
++	u32 i;
++	int ret;
++
++	if (packet_remainder)
++		packet_number++;
++
++	for (i = 0; i < packet_number; i++) {
++		u16 ecc_in_host = 0, ecc_in_tp = 0;
++
++		if (i == packet_number - 1 && packet_remainder)
++			packet_length = packet_remainder;
++
++		fts_ecc_cal_host(buf + offset, packet_length, &ecc_in_host);
++		ret = fts_ecc_cal_tp(ts, ecc_saddr + offset, packet_length,
++				     &ecc_in_tp);
++		if (ret < 0)
++			return ret;
++		if (ecc_in_tp != ecc_in_host) {
++			dev_err(ts->dev, "ECC mismatch tp=%04x host=%04x\n",
++				ecc_in_tp, ecc_in_host);
++			return -EIO;
++		}
++		offset += packet_length;
++	}
++	return 0;
++}
++
++static int fts_pram_write_ecc(struct fts_ts *ts, const u8 *buf, u32 len)
++{
++	u16 code_len, code_len_n;
++	u32 pram_app_size;
++	int ret;
++
++	if (len < FTS_APP_INFO_OFFSET + 16)
++		return -EINVAL;
++
++	code_len = ((u16)buf[FTS_APP_INFO_OFFSET] << 8) |
++		   buf[FTS_APP_INFO_OFFSET + 1];
++	code_len_n = ((u16)buf[FTS_APP_INFO_OFFSET + 2] << 8) |
++		     buf[FTS_APP_INFO_OFFSET + 3];
++	if ((u16)(code_len + code_len_n) != 0xFFFF) {
++		dev_err(ts->dev, "bad PRAM length %04x/%04x\n", code_len, code_len_n);
++		return -EINVAL;
++	}
++
++	pram_app_size = code_len;
++	if (pram_app_size < FTS_MIN_LEN || pram_app_size > FTS_MAX_LEN_APP)
++		return -EINVAL;
++	dev_info(ts->dev, "downloading %u bytes of firmware to PRAM\n",
++		 pram_app_size);
++
++	ret = fts_dpram_write(ts, 0, buf, pram_app_size, true);
++	if (ret < 0)
++		return ret;
++	return fts_ecc_check(ts, buf, pram_app_size, 0);
++}
++
++static int fts_enter_into_boot(struct fts_ts *ts)
++{
++	u8 cmd = FTS_CMD_START1;
++	int i, j, ret;
++
++	for (i = 0; i < FTS_UPGRADE_LOOP; i++) {
++		fts_reset(ts, 0);
++		mdelay(FTS_FLASH_DELAY_INIT_MS);
++
++		for (j = 0; j < 3; j++) {
++			ret = fts_write(ts, &cmd, 1);
++			if (ret < 0)
++				continue;
++			mdelay(FTS_FLASH_DELAY_INIT_MS);
++			if (fts_check_bootid(ts) == 0)
++				return 0;
++		}
++	}
++	return -EIO;
++}
++
++static int fts_download_firmware(struct fts_ts *ts, const u8 *buf, u32 len)
++{
++	u8 start = FTS_ROMBOOT_CMD_START_APP;
++	u8 chip = 0;
++	int ret;
++
++	if (len < FTS_MIN_LEN || len > FTS_MAX_LEN_FILE)
++		return -EINVAL;
++
++	ts->fw_running = false;
++	ret = fts_enter_into_boot(ts);
++	if (ret < 0) {
++		dev_err(ts->dev, "failed to enter boot mode\n");
++		return ret;
++	}
++
++	ret = fts_pram_write_ecc(ts, buf, len);
++	if (ret < 0)
++		return ret;
++
++	ret = fts_write(ts, &start, 1);
++	if (ret < 0)
++		return ret;
++
++	ts->fw_running = true;
++	msleep(50);
++
++	/* register access now uses the firmware-running protocol */
++	ret = fts_read_reg(ts, FTS_REG_CHIP_ID, &chip);
++	if (ret < 0)
++		dev_warn(ts->dev, "firmware started but chip id read failed: %d\n", ret);
++	else
++		dev_info(ts->dev, "firmware running, chip id 0x%02x\n", chip);
++	return 0;
++}
++
++/* ----------------------------------------------------------- reporting */
++static void fts_report_touch(struct fts_ts *ts)
++{
++	struct input_dev *input = ts->input;
++	u8 *b = ts->report;
++	unsigned long touchs = 0;
++	bool reported = false;
++	int i, base, id, flag, x, y, p, area, uppoint = 0;
++	u8 cmd = FTS_CMD_TOUCH_DATA;
++	int ret;
++
++	memset(b, 0, FTS_REPORT_READ_LEN);
++	ret = fts_read(ts, &cmd, 1, b, FTS_REPORT_READ_LEN);
++	if (ret < 0) {
++		dev_dbg_ratelimited(ts->dev, "touch data read failed: %d\n", ret);
++		return;
++	}
++
++	if ((b[0] & 0xF0) != 0x90 || (b[1] & 0x0F) > FTS_MAX_POINTS)
++		return;
++
++	for (i = 0; i < FTS_MAX_POINTS; i++) {
++		base = 6 * i;
++		id = b[4 + base] >> 4;
++		if (id >= FTS_MAX_ID)
++			break;
++		flag = b[2 + base] >> 6;
++		x = ((b[2 + base] & 0x0F) << 8) | b[3 + base];
++		y = ((b[4 + base] & 0x0F) << 8) | b[5 + base];
++		p = b[6 + base];
++		area = b[7 + base] >> 4;
++
++		reported = true;
++		input_mt_slot(input, id);
++		if (flag == 0 || flag == 2) {
++			if (p <= 0)
++				p = 0x3F;
++			if (area <= 0)
++				area = 0x09;
++			input_mt_report_slot_state(input, MT_TOOL_FINGER, true);
++			input_report_abs(input, ABS_MT_PRESSURE, p);
++			input_report_abs(input, ABS_MT_TOUCH_MAJOR, area);
++			input_report_abs(input, ABS_MT_POSITION_X, x);
++			input_report_abs(input, ABS_MT_POSITION_Y, y);
++			touchs |= BIT(id);
++		} else {
++			uppoint++;
++			input_mt_report_slot_state(input, MT_TOOL_FINGER, false);
++		}
++	}
++
++	if (ts->touchs ^ touchs) {
++		for (i = 0; i < FTS_MAX_POINTS; i++) {
++			if (!(BIT(i) & (ts->touchs ^ touchs)))
++				continue;
++			reported = true;
++			input_mt_slot(input, i);
++			input_mt_report_slot_state(input, MT_TOOL_FINGER, false);
++		}
++	}
++	ts->touchs = touchs;
++
++	if (reported) {
++		input_report_key(input, BTN_TOUCH, touchs ? 1 : 0);
++		input_sync(input);
++	}
++}
++
++static irqreturn_t fts_irq_handler(int irq, void *data)
++{
++	struct fts_ts *ts = data;
++
++	fts_report_touch(ts);
++	return IRQ_HANDLED;
++}
++
++/* --------------------------------------------------------------- probe */
++static int fts_read_boot_id_with_start(struct fts_ts *ts, u8 id[2])
++{
++	u8 start[2] = { FTS_CMD_START1, FTS_CMD_START2 };
++	int ret;
++
++	ret = fts_write(ts, start, 2);
++	if (ret < 0)
++		return ret;
++	msleep(FTS_CMD_START_DELAY_MS);
++	return fts_read_id(ts, id);
++}
++
++static int fts_ft8006s_probe(struct spi_device *spi)
++{
++	struct device *dev = &spi->dev;
++	struct fts_ts *ts;
++	const struct firmware *fw;
++	const char *fw_name;
++	u8 id[2] = { 0 };
++	int ret, i;
++
++	ts = devm_kzalloc(dev, sizeof(*ts), GFP_KERNEL);
++	if (!ts)
++		return -ENOMEM;
++	ts->dev = dev;
++	ts->spi = spi;
++	mutex_init(&ts->bus_lock);
++	spi_set_drvdata(spi, ts);
++
++	ts->tx_buf = devm_kzalloc(dev, FTS_SPI_BUF_LEN, GFP_KERNEL);
++	ts->rx_buf = devm_kzalloc(dev, FTS_SPI_BUF_LEN, GFP_KERNEL);
++	ts->report = devm_kzalloc(dev, FTS_REPORT_READ_LEN, GFP_KERNEL);
++	if (!ts->tx_buf || !ts->rx_buf || !ts->report)
++		return -ENOMEM;
++
++	ret = devm_regulator_bulk_get_const(dev, ARRAY_SIZE(fts_supplies),
++					    fts_supplies, &ts->supplies);
++	if (ret < 0)
++		return dev_err_probe(dev, ret, "failed to get regulators\n");
++
++	ts->reset_gpio = devm_gpiod_get(dev, "reset", GPIOD_OUT_LOW);
++	if (IS_ERR(ts->reset_gpio))
++		return dev_err_probe(dev, PTR_ERR(ts->reset_gpio),
++				     "failed to get reset gpio\n");
++
++	if (of_property_read_string(dev->of_node, "firmware-name", &fw_name))
++		fw_name = FTS_DEFAULT_FIRMWARE;
++
++	ret = regulator_bulk_enable(ARRAY_SIZE(fts_supplies), ts->supplies);
++	if (ret < 0)
++		return dev_err_probe(dev, ret, "failed to enable regulators\n");
++	msleep(20);
++
++	/* Identify the controller (downstream fts_get_ic_information) */
++	ts->fw_running = false;
++	for (i = 0; i < 3; i++) {
++		fts_reset(ts, 0);
++		mdelay(8);
++		if (fts_read_boot_id_with_start(ts, id) == 0 &&
++		    id[0] == FTS_CHIP_ID_H && id[1] == FTS_CHIP_ID_L)
++			break;
++	}
++	if (i == 3) {
++		ret = -ENODEV;
++		dev_err_probe(dev, ret, "FocalTech FT8006S_AA not found (id %02x %02x)\n",
++			      id[0], id[1]);
++		goto err_disable;
++	}
++
++	/* Firmware-less ("0flash") part: PRAM-boot the firmware */
++	ret = request_firmware(&fw, fw_name, dev);
++	if (ret < 0) {
++		dev_err_probe(dev, ret, "firmware %s not found (extract it from the phone /vendor/firmware)\n",
++			      fw_name);
++		goto err_disable;
++	}
++	dev_info(dev, "downloading firmware %s (%zu bytes)\n", fw_name, fw->size);
++	ret = fts_download_firmware(ts, fw->data, fw->size);
++	release_firmware(fw);
++	if (ret < 0) {
++		dev_err_probe(dev, ret, "firmware download failed\n");
++		goto err_disable;
++	}
++
++	ts->input = devm_input_allocate_device(dev);
++	if (!ts->input) {
++		ret = -ENOMEM;
++		goto err_disable;
++	}
++	ts->input->name = "fts_ts";
++	ts->input->id.bustype = BUS_SPI;
++	ts->input->dev.parent = dev;
++	input_set_capability(ts->input, EV_KEY, BTN_TOUCH);
++	input_set_abs_params(ts->input, ABS_MT_POSITION_X, 0, 720, 0, 0);
++	input_set_abs_params(ts->input, ABS_MT_POSITION_Y, 0, 1640, 0, 0);
++	input_set_abs_params(ts->input, ABS_MT_TOUCH_MAJOR, 0, 0xFF, 0, 0);
++	input_set_abs_params(ts->input, ABS_MT_PRESSURE, 0, 0xFF, 0, 0);
++	ret = input_mt_init_slots(ts->input, FTS_MAX_POINTS, INPUT_MT_DIRECT);
++	if (ret)
++		goto err_disable;
++	ret = input_register_device(ts->input);
++	if (ret)
++		goto err_disable;
++
++	ret = devm_request_threaded_irq(dev, spi->irq, NULL, fts_irq_handler,
++					IRQF_ONESHOT | IRQF_TRIGGER_FALLING,
++					"fts_ts", ts);
++	if (ret) {
++		dev_err_probe(dev, ret, "failed to request irq\n");
++		goto err_disable;
++	}
++
++	dev_info(dev, "FocalTech FT8006S_AA touchscreen ready\n");
++	return 0;
++
++err_disable:
++	regulator_bulk_disable(ARRAY_SIZE(fts_supplies), ts->supplies);
++	return ret;
++}
++
++static const struct of_device_id fts_of_match[] = {
++	{ .compatible = "focaltech,ft8006s-ts" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, fts_of_match);
++
++static const struct spi_device_id fts_spi_id[] = {
++	{ "ft8006s-ts", 0 },
++	{ }
++};
++MODULE_DEVICE_TABLE(spi, fts_spi_id);
++
++static struct spi_driver fts_spi_driver = {
++	.driver = {
++		.name = "focaltech-ft8006s-ts",
++		.of_match_table = fts_of_match,
++	},
++	.probe = fts_ft8006s_probe,
++	.id_table = fts_spi_id,
++};
++module_spi_driver(fts_spi_driver);
++
++MODULE_AUTHOR("Devuan Mobile contributors");
++MODULE_DESCRIPTION("FocalTech FT8006S_AA SPI touchscreen driver (Moto G9 Power DSBJ)");
++MODULE_LICENSE("GPL");
++MODULE_FIRMWARE(FTS_DEFAULT_FIRMWARE);
+-- 
+2.53.0
+

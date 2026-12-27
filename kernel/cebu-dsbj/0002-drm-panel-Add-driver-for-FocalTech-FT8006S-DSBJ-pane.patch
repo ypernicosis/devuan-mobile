@@ -1,0 +1,616 @@
+From be2a33f865c03af767ee50ef0f0076187a8b8434 Mon Sep 17 00:00:00 2001
+From: omena <302196671+ypernicosis@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 18:35:19 +0000
+Subject: [PATCH 2/4] drm/panel: Add driver for FocalTech FT8006S (DSBJ) panel
+
+Add a DRM panel driver for the FocalTech FT8006S controller as used on the DSBJ panel of the Motorola Moto G9 Power (cebu).
+
+The driver is modelled after panel-novatek-nt36525b.c and sends the 114-command vendor initialisation sequence taken verbatim from the downstream Motorola panel DTSI (dsi-panel-moto-ft8006s-dsbj-hdplus-video.dtsi) in DSI LP mode: page-select commands (0x41 0x5a <page>), gamma/timing tables for pages 0x03..0x2f, sleep-out, display-on, default 2-byte brightness 0x0666, control display 0x24 and CABC off. Panel timing is 720x1640 at 60 Hz (hfp 45, hsw 16, hbp 45; vfp 140, vsw 8, vbp 106), 69x158 mm, 4 lanes RGB888. Supplies are vddi/avdd/avee, the backlight comes from the AW99703 I2C driver (falling back to a DCS brightness backlight). The reset GPIO is optional and omitted on this board because the downstream DT keeps the shared reset line always high.
+
+Signed-off-by: omena <302196671+ypernicosis@users.noreply.github.com>
+---
+ MAINTAINERS                                   |   7 +
+ drivers/gpu/drm/panel/Kconfig                 |  14 +
+ drivers/gpu/drm/panel/Makefile                |   1 +
+ .../gpu/drm/panel/panel-focaltech-ft8006s.c   | 534 ++++++++++++++++++
+ 4 files changed, 556 insertions(+)
+ create mode 100644 drivers/gpu/drm/panel/panel-focaltech-ft8006s.c
+
+diff --git a/MAINTAINERS b/MAINTAINERS
+index a138e9492..bac1020b7 100644
+--- a/MAINTAINERS
++++ b/MAINTAINERS
+@@ -10728,6 +10728,13 @@ F:	include/uapi/linux/fb.h
+ F:	include/uapi/video/
+ F:	include/video/
+ 
++FOCALTECH FT8006S (DSBJ) PANEL AND MOTO G9 POWER (CEBU) DTS
++M:	Devuan Mobile maintainers <ypernicosis@users.noreply.github.com>
++S:	Maintained
++F:	Documentation/devicetree/bindings/display/panel/focaltech,ft8006s-dsbj.yaml
++F:	arch/arm64/boot/dts/qcom/sm6115-motorola-cebu-dsbj.dts
++F:	drivers/gpu/drm/panel/panel-focaltech-ft8006s.c
++
+ FREESCALE CAAM (Cryptographic Acceleration and Assurance Module) DRIVER
+ M:	Horia Geantă <horia.geanta@nxp.com>
+ M:	Pankaj Gupta <pankaj.gupta@nxp.com>
+diff --git a/drivers/gpu/drm/panel/Kconfig b/drivers/gpu/drm/panel/Kconfig
+index 64f5083f9..2417b7fdd 100644
+--- a/drivers/gpu/drm/panel/Kconfig
++++ b/drivers/gpu/drm/panel/Kconfig
+@@ -734,6 +734,20 @@ config DRM_PANEL_NOVATEK_NT36523
+ 	  around the Novatek NT36523 display controller, such as some
+ 	  Boe panels used in Xiaomi Mi Pad 5 and 5 Pro tablets.
+ 
++config DRM_PANEL_FOCALTECH_FT8006S
++	tristate "FocalTech FT8006S-based MIPI-DSI panels"
++	depends on OF
++	depends on DRM_MIPI_DSI
++	depends on BACKLIGHT_CLASS_DEVICE
++	select DRM_DISPLAY_HELPER
++	select DRM_KMS_HELPER
++	help
++	  Say Y here if you want to enable support for panels built around the
++	  FocalTech FT8006S display controller. This includes the DSBJ panel
++	  used in the Motorola Moto G9 Power (DSBJ / FT8006S variant), which
++	  is initialised through a vendor command sequence sent over DSI DCS
++	  long writes and uses the AW99703 I2C backlight (or DCS brightness).
++
+ config DRM_PANEL_NOVATEK_NT36525B
+ 	tristate "Novatek NT36525B-based MIPI-DSI panels"
+ 	depends on OF
+diff --git a/drivers/gpu/drm/panel/Makefile b/drivers/gpu/drm/panel/Makefile
+index c17d366a6..a5471c5c3 100644
+--- a/drivers/gpu/drm/panel/Makefile
++++ b/drivers/gpu/drm/panel/Makefile
+@@ -69,6 +69,7 @@ obj-$(CONFIG_DRM_PANEL_NOVATEK_NT35532) += panel-novatek-nt35532.o
+ obj-$(CONFIG_DRM_PANEL_NOVATEK_NT35560) += panel-novatek-nt35560.o
+ obj-$(CONFIG_DRM_PANEL_NOVATEK_NT35950) += panel-novatek-nt35950.o
+ obj-$(CONFIG_DRM_PANEL_NOVATEK_NT36523) += panel-novatek-nt36523.o
++obj-$(CONFIG_DRM_PANEL_FOCALTECH_FT8006S) += panel-focaltech-ft8006s.o
+ obj-$(CONFIG_DRM_PANEL_NOVATEK_NT36525B) += panel-novatek-nt36525b.o
+ obj-$(CONFIG_DRM_PANEL_NOVATEK_NT36532) += panel-novatek-nt36532.o
+ obj-$(CONFIG_DRM_PANEL_NOVATEK_NT36536) += panel-novatek-nt36536.o
+diff --git a/drivers/gpu/drm/panel/panel-focaltech-ft8006s.c b/drivers/gpu/drm/panel/panel-focaltech-ft8006s.c
+new file mode 100644
+index 000000000..d99884c95
+--- /dev/null
++++ b/drivers/gpu/drm/panel/panel-focaltech-ft8006s.c
+@@ -0,0 +1,534 @@
++// SPDX-License-Identifier: GPL-2.0+
++/*
++ * FocalTech FT8006S (DSBJ) MIPI-DSI panel driver for the Motorola
++ * Moto G9 Power (cebu, SM6115).
++ *
++ * The initialisation sequence and timings are taken from the downstream
++ * Motorola kernel (dsi-panel-moto-ft8006s-dsbj-hdplus-video.dtsi,
++ * "qcom,mdss_dsi_ft8006s_dsbj_video" / "mipi_mot_vid_dsbj_720p_678").
++ * The driver structure follows panel-novatek-nt36525b.c by Val Packett.
++ *
++ * Note: the panel reset line is shared with the display rail and is kept
++ * high by the bootloader; the DTS intentionally does not provide reset-gpios.
++ */
++
++#include <linux/backlight.h>
++#include <linux/delay.h>
++#include <linux/gpio/consumer.h>
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/regulator/consumer.h>
++
++#include <video/mipi_display.h>
++
++#include <drm/drm_mipi_dsi.h>
++#include <drm/drm_modes.h>
++#include <drm/drm_panel.h>
++#include <drm/drm_probe_helper.h>
++
++struct panel_desc {
++	const struct drm_display_mode *mode;
++	unsigned int lanes;
++	enum mipi_dsi_pixel_format format;
++	unsigned long mode_flags;
++	void (*init)(struct mipi_dsi_multi_context *dsi_ctx);
++};
++
++struct ft8006s {
++	struct drm_panel panel;
++	struct mipi_dsi_device *dsi;
++	const struct panel_desc *desc;
++	struct regulator_bulk_data *supplies;
++	struct gpio_desc *reset_gpio;
++};
++
++static const struct regulator_bulk_data ft8006s_supplies[] = {
++	{ .supply = "vddi", .init_load_uA = 62000, },
++	{ .supply = "avdd", .init_load_uA = 100000, },
++	{ .supply = "avee", .init_load_uA = 100000, },
++};
++
++static inline struct ft8006s *to_ft8006s(struct drm_panel *panel)
++{
++	return container_of(panel, struct ft8006s, panel);
++}
++
++static void ft8006s_reset(struct ft8006s *ctx)
++{
++	if (!ctx->reset_gpio)
++		return;
++
++	gpiod_set_value_cansleep(ctx->reset_gpio, 0);
++	usleep_range(10000, 20000);
++	gpiod_set_value_cansleep(ctx->reset_gpio, 1);
++	usleep_range(10000, 20000);
++}
++
++/*
++ * DSBJ FT8006S init sequence (dsi_lp_mode).  The vendor commands use
++ * register pages selected by DCS command 0x41 with 0x5a followed by the
++ * page number.  Ends with sleep-out, display-on and the default brightness
++ * (0x0666), control display 0x24 and CABC off (0x55 0x00).
++ */
++static void dsbj_ft8006s_cebu_init_sequence(struct mipi_dsi_multi_context *dsi_ctx)
++{
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x41, 0x5a);
++
++	/* page 0x24 */
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x41, 0x5a, 0x24);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x90, 0x5a);
++
++	/* page 0x03 */
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x41, 0x5a, 0x03);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x80, 0x25, 0x01);
++
++	/* page 0x08 */
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x41, 0x5a, 0x08);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x80, 0xc8, 0x2c, 0x01);
++
++	/* page 0x09 */
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x41, 0x5a, 0x09);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x80, 0x5a, 0x51, 0xb5, 0x2a, 0x6c, 0xe5, 0x4a, 0x01,
++				0x40, 0x62, 0x0f, 0x82, 0x20, 0x08, 0xf0, 0xb7);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x90, 0x00, 0x24, 0x42, 0x0a, 0xe3, 0x91, 0xa4, 0xf0,
++				0xb9, 0x4d, 0x69, 0x20, 0x41, 0x81, 0x26, 0x00);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xa0, 0x51, 0x55, 0x55, 0x00, 0xa0, 0x4c, 0x06, 0x11,
++				0x0d, 0x60, 0x5a, 0xff, 0xff, 0x03, 0xa5, 0xe6);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0x08, 0xc9, 0x16, 0x64, 0x0b, 0x00, 0x00, 0x11,
++				0x07, 0x60, 0x00, 0xff, 0xff, 0x03, 0xff, 0x34);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xc0, 0x0c, 0x3f, 0x1f, 0x9f, 0x0f, 0x00, 0x08, 0x00);
++
++	/* page 0x0a */
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x41, 0x5a, 0x0a);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x80, 0xe0, 0x83, 0x8d, 0x03, 0x00, 0x0b, 0x16, 0x21,
++				0x30, 0x40, 0x45, 0x78, 0x45, 0x85, 0xac, 0x70);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x90, 0x90, 0x5f, 0x5a, 0x49, 0x38, 0x27, 0x1b, 0x0b,
++				0x00, 0x0b, 0x16, 0x21, 0x30, 0x40, 0x45, 0x78);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xa0, 0x45, 0x85, 0xac, 0x70, 0x90, 0x5f, 0x5a, 0x49,
++				0x38, 0x27, 0x1b, 0x0b);
++
++	/* page 0x0b */
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x41, 0x5a, 0x0b);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x80, 0x00, 0x00, 0x20, 0x44, 0x08, 0x00, 0x60, 0x47,
++				0x00, 0x00, 0x10, 0x22, 0x04, 0x00, 0xb0, 0x23);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x90, 0x15, 0x00);
++
++	/* page 0x0c */
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x41, 0x5a, 0x0c);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x80, 0xfa, 0x68, 0x68, 0x41, 0xb3, 0x75, 0xb0, 0x04,
++				0x00, 0x60, 0x15, 0x00, 0x50, 0x15, 0x56, 0x51);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x90, 0x15, 0x55, 0x61, 0x15, 0x00, 0x60, 0x15, 0x00,
++				0x50, 0x15, 0x56, 0x51, 0x15, 0x55, 0x61, 0x95);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xa0, 0xab, 0x18, 0x00, 0x05, 0x00, 0x05, 0x00, 0x05,
++				0x80, 0x4c, 0x29, 0x84, 0x52, 0x01, 0x09, 0x00);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0x00, 0x00);
++
++	/* page 0x0d */
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x41, 0x5a, 0x0d);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x80, 0xf0, 0xb1, 0x71, 0xef, 0x4b, 0xc0, 0x80);
++
++	/* page 0x0e */
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x41, 0x5a, 0x0e);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x80, 0xff, 0x01, 0x55, 0x55, 0x23, 0x88, 0x88, 0x1c);
++
++	/* page 0x0f */
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x41, 0x5a, 0x0f);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x80, 0xd1, 0x07, 0x70, 0x40, 0x13, 0x38, 0xc4, 0x08,
++				0x52, 0x51, 0x58, 0x49, 0x03, 0x52, 0x4c, 0x4c);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x90, 0x68, 0x68, 0x68, 0x4c, 0x4c, 0xfc, 0x10, 0x00,
++				0x20, 0x06, 0xc2, 0x00, 0x04, 0x06, 0x0c, 0x00);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xa0, 0x00, 0x92, 0x00, 0x00);
++
++	/* page 0x10 */
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x41, 0x5a, 0x10);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x80, 0x00, 0x00, 0x03, 0xe7, 0x1f, 0x17, 0x20, 0x48,
++				0x90, 0x12, 0xd1, 0x18, 0x30, 0x88, 0x41, 0x8a);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x90, 0x39, 0x28, 0xa9, 0xc5, 0x9a, 0x7b, 0xf0, 0x07,
++				0x7e, 0xe0, 0x07, 0x7e, 0x20, 0x10, 0x00);
++
++	/* page 0x11 */
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x41, 0x5a, 0x11);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x80, 0x49, 0x77, 0x03, 0x40, 0xca, 0xf3, 0xff, 0x83,
++				0x30, 0x08, 0xc4, 0x06, 0xa1, 0xd8, 0x24, 0x18);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x90, 0x30, 0xc6, 0x66, 0xc1, 0x80, 0x31, 0x15, 0xcb,
++				0xe5, 0xd2, 0x68, 0x6c, 0x36, 0x1d, 0x04, 0xc8);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xa0, 0xb0, 0xd9, 0x88, 0x60, 0xb0, 0x81, 0x40, 0x1a,
++				0x1b, 0x48, 0x63, 0x03, 0xb9, 0x00, 0x1c, 0x80);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0x50, 0x30, 0x00, 0xe0, 0xe1, 0x01, 0x00, 0x28,
++				0x0e, 0x06, 0x43, 0x55, 0x55, 0x55, 0x55, 0x55);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xc0, 0x95, 0x88, 0x88, 0x88, 0x88, 0x88, 0xc8, 0x08,
++				0x86, 0xc6, 0xe3, 0x81, 0x00, 0x20, 0x00, 0x21);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xd0, 0x42, 0x88, 0x00, 0x00, 0x00, 0x00, 0x40, 0x00,
++				0x00, 0x31, 0x04, 0x41, 0x06, 0x00, 0x00, 0x00);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xe0, 0x00, 0x92, 0x04, 0x00, 0x92, 0x04, 0x00, 0x00,
++				0x00, 0x00, 0x92, 0x04, 0x00, 0x85, 0x11, 0x0c);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf0, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x00, 0x5e,
++				0x4a, 0x01, 0x78, 0x00, 0x08, 0x00, 0x00);
++
++	/* page 0x12 */
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x41, 0x5a, 0x12);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x03, 0x00,
++				0x00, 0x00, 0x00, 0x02, 0x03, 0x01, 0x41, 0x37);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x90, 0xf1, 0xe7, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++				0x00, 0x00, 0x00, 0x00, 0x00, 0x2d, 0x23, 0x05);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xa0, 0xfb, 0x08, 0x2d, 0x23, 0x05, 0xfb, 0x0c);
++
++	/* page 0x13 */
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x41, 0x5a, 0x13);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x80, 0xfd, 0x0f, 0x00, 0x0c, 0x00, 0x00, 0x00, 0x00,
++				0x01, 0x08, 0x01, 0x1c, 0x44, 0x0c, 0xce, 0xe7);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x90, 0x62, 0x0e, 0x24, 0x98, 0xac, 0x21, 0x01, 0x00,
++				0xd0, 0x93, 0x24, 0x49, 0x06, 0x20);
++
++	/* page 0x14 */
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x41, 0x5a, 0x14);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x80, 0x01, 0x02, 0x41, 0x36, 0xe9, 0xef, 0xf7, 0xfb,
++				0xfd, 0x7e, 0x01, 0x00, 0x00, 0x9a, 0xc5, 0x88);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x90, 0xe8, 0x3d, 0x20, 0x36, 0x44, 0xef, 0x01, 0x31,
++				0x23, 0x7a, 0x8f, 0x81, 0x09, 0xd1, 0x7b, 0x00);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xa0, 0xac, 0x88, 0xde, 0x63, 0x4c, 0x00, 0xdf, 0x0f,
++				0x80, 0x37, 0x03, 0x00, 0x00, 0x00, 0x00, 0x20);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0xc3, 0x41, 0x99, 0x6c, 0x00, 0x00, 0x00, 0x00,
++				0x00, 0x5c, 0xb3, 0x35, 0x2b, 0x00, 0x40, 0xa1);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xc0, 0x50, 0x78, 0x07, 0xe4, 0xf4, 0x80, 0x51, 0x1c,
++				0x6f, 0x80, 0x9c, 0x1e, 0x30, 0x8a, 0xe3, 0x05);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xd0, 0x90, 0xd3, 0x03, 0x46, 0x71, 0xbc, 0x02, 0x72,
++				0x7a, 0xc0, 0x28, 0x8e, 0x77, 0x41, 0x4e, 0x0f);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xe0, 0x18, 0xc5, 0xf1, 0x26, 0xc8, 0xe9, 0x01, 0xa3,
++				0x38, 0xde, 0x03, 0x39, 0x3d, 0x60, 0x14, 0xc7);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf0, 0x5b, 0x20, 0xa7, 0x07, 0x8c, 0xe2, 0x18, 0x01,
++				0xbf, 0xdf, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00);
++
++	/* page 0x15 */
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x41, 0x5a, 0x15);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++				0x00, 0x00, 0x00, 0x00, 0x06, 0xc0, 0xff, 0xf7);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x90, 0x93, 0x01, 0x3a, 0x5b, 0xc7, 0xa8, 0x95, 0x05,
++				0x91, 0x91, 0xd3, 0x31, 0x6a, 0x65, 0x41, 0x64);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xa0, 0x64, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++				0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x90);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0x59, 0xa1, 0x28, 0x14, 0x00, 0x00, 0x00, 0x00,
++				0x13, 0x00, 0xf0, 0x00, 0x94, 0xd6, 0x34, 0xd3);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xc0, 0x14, 0x04, 0x29, 0x41, 0x30, 0x0c, 0x45, 0x71,
++				0x1c, 0xd3, 0x0c, 0xc3, 0x68, 0x6a, 0xd3, 0xd4);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xd0, 0x34, 0x41, 0x90, 0x62, 0x18, 0x04, 0x21, 0x08,
++				0x00, 0x30, 0xcd, 0x30, 0x94, 0xa0, 0xd6, 0x34);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xe0, 0xd3, 0x14, 0x04, 0x29, 0x00, 0x20, 0x08, 0x04,
++				0x61, 0x18, 0xd3, 0x0c, 0x43, 0x48, 0x6a, 0xd3);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf0, 0xd4, 0x34, 0x41, 0x90, 0x72, 0x1c, 0x45, 0x31,
++				0x0c, 0x41, 0x30, 0xcd, 0x30, 0x9c, 0x22, 0xc0);
++
++	/* page 0x16 */
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x41, 0x5a, 0x16);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x80, 0xc3, 0x43, 0x41, 0x01, 0x00, 0x00, 0x00, 0x00,
++				0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x90, 0x00, 0x00, 0x00, 0x00, 0xf0, 0x20);
++
++	/* page 0x18 */
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x41, 0x5a, 0x18);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x80, 0xef, 0xbd, 0xf7, 0xde, 0x7b, 0xef, 0xbd, 0x07,
++				0x08, 0x08, 0x0a, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x90, 0x0c, 0x0c, 0x0c, 0x5c, 0x09, 0xa8, 0xaa, 0xaa,
++				0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0x5a);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xa0, 0x59, 0x59, 0x59, 0x59, 0x59, 0x59, 0x59, 0x59,
++				0x59, 0x59, 0x59, 0x09, 0x04, 0xff, 0x00, 0x80);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0x80, 0x00, 0x04, 0x20, 0x00, 0x01, 0x08, 0x40,
++				0x00, 0x02, 0x10, 0x80, 0x00, 0x04, 0x00);
++
++	/* page 0x19 */
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x41, 0x5a, 0x19);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x80, 0xc0, 0xaf, 0xa3, 0x9b, 0x92, 0x8d, 0x8a, 0x86,
++				0x84, 0x83, 0x82, 0x81, 0x00, 0x50, 0xf6, 0xcf);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x90, 0xfc, 0x2f, 0xf3, 0xef, 0xcf, 0xbf, 0x0f, 0xff,
++				0xaf, 0xb5, 0x71, 0x0e, 0x6c, 0x4a, 0x69, 0x08);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xa0, 0x00, 0x00, 0x08, 0x00);
++
++	/* page 0x1a */
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x41, 0x5a, 0x1a);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x80, 0x00, 0x04, 0x08, 0x0c, 0x00, 0x10, 0x14, 0x18,
++				0x1c, 0x00, 0x20, 0x28, 0x30, 0x38, 0x00, 0x40);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x90, 0x48, 0x50, 0x58, 0x00, 0x60, 0x68, 0x70, 0x78,
++				0x00, 0x80, 0x88, 0x90, 0x98, 0x00, 0xa0, 0xa8);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xa0, 0xb0, 0xb8, 0x00, 0xc0, 0xc8, 0xd0, 0xd8, 0x00,
++				0xe0, 0xe8, 0xf0, 0xf8, 0x00, 0xfc, 0xfe, 0xff);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0x00, 0x00, 0x04, 0x08, 0x0c, 0x00, 0x10, 0x14,
++				0x18, 0x1c, 0x00, 0x20, 0x28, 0x30, 0x38, 0x00);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xc0, 0x40, 0x48, 0x50, 0x58, 0x00, 0x60, 0x68, 0x70,
++				0x78, 0x00, 0x80, 0x88, 0x90, 0x98, 0x00, 0xa0);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xd0, 0xa8, 0xb0, 0xb8, 0x00, 0xc0, 0xc8, 0xd0, 0xd8,
++				0x00, 0xe0, 0xe8, 0xf0, 0xf8, 0x00, 0xfc, 0xfe);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xe0, 0xff, 0x00, 0x00, 0x04, 0x08, 0x0c, 0x00, 0x10,
++				0x14, 0x18, 0x1c, 0x00, 0x20, 0x28, 0x30, 0x38);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf0, 0x00, 0x40, 0x48, 0x50, 0x58, 0x00, 0x60, 0x68,
++				0x70, 0x78, 0x00, 0x80, 0x88, 0x90, 0x98, 0x00);
++
++	/* page 0x1b */
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x41, 0x5a, 0x1b);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x80, 0xa0, 0xa8, 0xb0, 0xb8, 0x00, 0xc0, 0xc8, 0xd0,
++				0xd8, 0x00, 0xe0, 0xe8, 0xf0, 0xf8, 0x00, 0xfc);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x90, 0xfe, 0xff, 0x00, 0x00);
++
++	/* page 0x20 */
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x41, 0x5a, 0x20);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x80, 0x87, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00);
++
++	/* page 0x22 */
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x41, 0x5a, 0x22);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x80, 0x2d, 0xd3, 0x00, 0x55, 0x55, 0x55, 0x55, 0x55,
++				0x55, 0x55, 0x55, 0x9f, 0x00);
++
++	/* page 0x23 */
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x41, 0x5a, 0x23);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x80, 0x01, 0x05, 0x00, 0x05, 0x00, 0x00, 0x00, 0x00,
++				0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x90, 0xff, 0x0f, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00,
++				0x00, 0xff, 0x07, 0x35);
++
++	/* page 0x24 */
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x41, 0x5a, 0x24);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x80, 0x00, 0x03, 0x00, 0xff, 0xff, 0x20, 0x00, 0x00,
++				0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xed, 0x8b);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x90, 0x5a, 0x5a, 0x5a, 0x55, 0x00, 0x00, 0x00, 0x00,
++				0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x42, 0x24);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x90, 0x00);
++
++	/* page 0x2f */
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x41, 0x5a, 0x2f);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x19, 0x01);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x4c, 0x03);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x11);
++	mipi_dsi_msleep(dsi_ctx, 120);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x29);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x51, 0x66, 0x06);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x53, 0x24);
++	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x55, 0x00);
++	mipi_dsi_msleep(dsi_ctx, 10);
++}
++
++static int ft8006s_on(struct ft8006s *ctx)
++{
++	struct mipi_dsi_multi_context dsi_ctx = { .dsi = ctx->dsi };
++
++	ctx->dsi->mode_flags |= MIPI_DSI_MODE_LPM;
++
++	ctx->desc->init(&dsi_ctx);
++
++	return dsi_ctx.accum_err;
++}
++
++static int ft8006s_off(struct ft8006s *ctx)
++{
++	struct mipi_dsi_multi_context dsi_ctx = { .dsi = ctx->dsi };
++
++	/* Off command state is dsi_lp_mode in the downstream DTS */
++	/* 28 00 (20 ms), 10 00 (120 ms), 17 5a (150 ms), 18 5a */
++	mipi_dsi_dcs_set_display_off_multi(&dsi_ctx);
++	mipi_dsi_msleep(&dsi_ctx, 20);
++	mipi_dsi_dcs_enter_sleep_mode_multi(&dsi_ctx);
++	mipi_dsi_msleep(&dsi_ctx, 120);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x17, 0x5a);
++	mipi_dsi_msleep(&dsi_ctx, 150);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x18, 0x5a);
++
++	return dsi_ctx.accum_err;
++}
++
++static int ft8006s_prepare(struct drm_panel *panel)
++{
++	struct ft8006s *ctx = to_ft8006s(panel);
++	int ret;
++
++	ret = regulator_bulk_enable(ARRAY_SIZE(ft8006s_supplies), ctx->supplies);
++	if (ret < 0) {
++		dev_err(ctx->panel.dev, "failed to enable regulators: %d\n", ret);
++		return ret;
++	}
++
++	msleep(20);
++
++	ft8006s_reset(ctx);
++
++	ret = ft8006s_on(ctx);
++	if (ret < 0) {
++		dev_err(ctx->panel.dev, "failed to initialise panel: %d\n", ret);
++		goto err;
++	}
++
++	return 0;
++
++err:
++	if (ctx->reset_gpio)
++		gpiod_set_value_cansleep(ctx->reset_gpio, 1);
++
++	regulator_bulk_disable(ARRAY_SIZE(ft8006s_supplies), ctx->supplies);
++	return ret;
++}
++
++static int ft8006s_unprepare(struct drm_panel *panel)
++{
++	struct ft8006s *ctx = to_ft8006s(panel);
++	int ret;
++
++	ret = ft8006s_off(ctx);
++	if (ret < 0)
++		dev_err(ctx->panel.dev, "failed to disable panel: %d\n", ret);
++
++	if (ctx->reset_gpio)
++		gpiod_set_value_cansleep(ctx->reset_gpio, 1);
++
++	regulator_bulk_disable(ARRAY_SIZE(ft8006s_supplies), ctx->supplies);
++
++	return 0;
++}
++
++static int ft8006s_get_modes(struct drm_panel *panel,
++			     struct drm_connector *connector)
++{
++	struct ft8006s *ctx = to_ft8006s(panel);
++
++	return drm_connector_helper_get_modes_fixed(connector, ctx->desc->mode);
++}
++
++static const struct drm_panel_funcs ft8006s_panel_funcs = {
++	.prepare = ft8006s_prepare,
++	.unprepare = ft8006s_unprepare,
++	.get_modes = ft8006s_get_modes,
++};
++
++static int ft8006s_bl_update_status(struct backlight_device *bl)
++{
++	struct mipi_dsi_device *dsi = bl_get_data(bl);
++	u16 brightness = backlight_get_brightness(bl);
++	int ret;
++
++	dsi->mode_flags &= ~MIPI_DSI_MODE_LPM;
++
++	ret = mipi_dsi_dcs_set_display_brightness_large(dsi, brightness);
++
++	dsi->mode_flags |= MIPI_DSI_MODE_LPM;
++
++	return ret;
++}
++
++static const struct backlight_ops ft8006s_bl_ops = {
++	.update_status = ft8006s_bl_update_status,
++};
++
++static struct backlight_device *ft8006s_create_backlight(struct mipi_dsi_device *dsi)
++{
++	struct device *dev = &dsi->dev;
++	const struct backlight_properties props = {
++		.type		= BACKLIGHT_RAW,
++		.brightness	= 0x0666,
++		.max_brightness	= 2047,
++	};
++
++	return devm_backlight_device_register(dev, dev_name(dev), dev, dsi,
++					      &ft8006s_bl_ops, &props);
++}
++
++/*
++ * Timings from the downstream panel node:
++ *   hfp=45 hbp=45 hsw=16 (htotal 826)
++ *   vfp=140 vbp=106 vsw=8 (vtotal 1894), 60 Hz
++ */
++static const struct drm_display_mode dsbj_ft8006s_cebu_mode = {
++	.clock = (720 + 45 + 16 + 45) * (1640 + 140 + 8 + 106) * 60 / 1000,
++
++	.hdisplay    = 720,
++	.hsync_start = 720 + 45,
++	.hsync_end   = 720 + 45 + 16,
++	.htotal      = 720 + 45 + 16 + 45,
++
++	.vdisplay    = 1640,
++	.vsync_start = 1640 + 140,
++	.vsync_end   = 1640 + 140 + 8,
++	.vtotal      = 1640 + 140 + 8 + 106,
++
++	.width_mm  = 69,
++	.height_mm = 158,
++
++	.type = DRM_MODE_TYPE_DRIVER | DRM_MODE_TYPE_PREFERRED,
++};
++
++static const struct panel_desc dsbj_ft8006s_cebu_desc = {
++	.mode       = &dsbj_ft8006s_cebu_mode,
++	.lanes      = 4,
++	.format     = MIPI_DSI_FMT_RGB888,
++	.mode_flags = MIPI_DSI_MODE_VIDEO,
++	.init       = dsbj_ft8006s_cebu_init_sequence,
++};
++
++static int ft8006s_probe(struct mipi_dsi_device *dsi)
++{
++	struct device *dev = &dsi->dev;
++	struct ft8006s *ctx;
++	int ret;
++
++	ctx = devm_drm_panel_alloc(dev, struct ft8006s, panel,
++				   &ft8006s_panel_funcs,
++				   DRM_MODE_CONNECTOR_DSI);
++	if (IS_ERR(ctx))
++		return PTR_ERR(ctx);
++
++	ctx->desc = of_device_get_match_data(dev);
++	if (!ctx->desc)
++		return -ENODEV;
++
++	ret = devm_regulator_bulk_get_const(dev, ARRAY_SIZE(ft8006s_supplies),
++					    ft8006s_supplies, &ctx->supplies);
++	if (ret < 0)
++		return dev_err_probe(dev, ret, "failed to get regulators\n");
++
++	ctx->reset_gpio = devm_gpiod_get_optional(dev, "reset", GPIOD_OUT_HIGH);
++	if (IS_ERR(ctx->reset_gpio))
++		return dev_err_probe(dev, PTR_ERR(ctx->reset_gpio),
++				     "failed to get reset gpio\n");
++
++	ctx->dsi = dsi;
++	mipi_dsi_set_drvdata(dsi, ctx);
++
++	dsi->lanes = ctx->desc->lanes;
++	dsi->format = ctx->desc->format;
++	dsi->mode_flags = ctx->desc->mode_flags;
++
++	ctx->panel.prepare_prev_first = true;
++
++	ret = drm_panel_of_backlight(&ctx->panel);
++	if (ret)
++		return ret;
++
++	if (!ctx->panel.backlight) {
++		ctx->panel.backlight = ft8006s_create_backlight(dsi);
++		if (IS_ERR(ctx->panel.backlight))
++			return dev_err_probe(dev, PTR_ERR(ctx->panel.backlight),
++					     "failed to create backlight\n");
++	}
++
++	ret = devm_drm_panel_add(dev, &ctx->panel);
++	if (ret < 0)
++		return dev_err_probe(dev, ret, "failed to add panel\n");
++
++	return devm_mipi_dsi_attach(dev, dsi);
++}
++
++static const struct of_device_id ft8006s_of_match[] = {
++	{ .compatible = "focaltech,ft8006s-dsbj-cebu", .data = &dsbj_ft8006s_cebu_desc },
++	{ .compatible = "focaltech,ft8006s", .data = &dsbj_ft8006s_cebu_desc },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, ft8006s_of_match);
++
++static struct mipi_dsi_driver ft8006s_dsi_driver = {
++	.probe = ft8006s_probe,
++	.driver = {
++		.name = "panel-focaltech-ft8006s",
++		.of_match_table = ft8006s_of_match,
++	},
++};
++module_mipi_dsi_driver(ft8006s_dsi_driver);
++
++MODULE_AUTHOR("Devuan Mobile contributors");
++MODULE_DESCRIPTION("Driver for FocalTech FT8006S (DSBJ) MIPI-DSI panels");
++MODULE_LICENSE("GPL");
+-- 
+2.53.0
+

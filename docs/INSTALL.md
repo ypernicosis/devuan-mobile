@@ -98,15 +98,26 @@ Troque com `passwd` antes de expor o sistema em rede.
 
 ---
 
-## Modo B — Boot completo / flash ⏳ ainda não habilitado
+## Modo B — Boot completo / troca de OS 🧪 ferramentas prontas (ver `docs/SWITCH-OS.md`)
 
-**Não grave nada no aparelho ainda.** O boot completo exige um kernel mainline com driver
-para o painel desta unidade (**DSBJ FocalTech FT8006S**, cmdline
-`qcom,mdss_dsi_ft8006s_dsbj_video`) e para o touch **FocalTech `fts_ts` via SPI**. A árvore
-mainline atual (`valpackett/linux-qclaptops`, branch `uwu-next`) só tem DTS/driver para a
-variante **Tianma** (painel Novatek NT36525B + touch `novatek-nvt-ts`). Gravar o
-`boot.img` experimental gerado por `boards/motorola-cebu.sh` numa unidade FT8006S
-provavelmente resulta em tela preta e touch inoperante.
+O roteiro completo, com todas as ferramentas (`build-kernel.sh`, `build-bootimg.sh`,
+`make-rootfs-image.sh`, `switch-os.sh`, `extract-vendor-firmware.sh`) e a decisão sobre
+onde guardar o rootfs (microSD × `userdata`), está em **[SWITCH-OS.md](SWITCH-OS.md)**.
+
+Resumo do que foi adicionado para viabilizar o boot mainline nesta unidade:
+
+- `kernel/cebu-dsbj/0001..0003`: driver DRM do painel **DSBJ FocalTech FT8006S**
+  (sequência de init extraída da DTSI downstream `dsi-panel-moto-ft8006s-dsbj-hdplus-video.dtsi`)
+  + DTS `sm6115-motorola-cebu-dsbj.dts`.
+- `kernel/cebu-dsbj/0004`: driver SPI do touch **FocalTech FT8006S_AA** (porta do
+  `focaltech_0flash_mmi`; baixa `focaltech_ts_fw_dsbj.bin` para a PRAM via SPI, confere ECC
+  e reporta 10 toques MT-B). O firmware é proprietário e deve ser extraído do aparelho com
+  `mobile/scripts/extract-vendor-firmware.sh`.
+- `mobile/initramfs/init`: console USB ACM (`ttyGS0`) + rede ECM (`usb0`), `fbcon` em
+  `console=tty0` e `switch_root` para o rootfs com rótulo `devuan-rootfs`.
+- **Estado:** os drivers e o DTB compilam; o primeiro boot em hardware ainda não foi
+  validado. O backup do `boot_b` stock está em `build/backup/boot_b-stock.img`
+  (sha256 `e3babc49…6bf4b`) e o `switch-os.sh rollback` restaura o Android.
 
 ### Pré-requisitos quando o kernel estiver pronto
 

@@ -15,10 +15,14 @@ versão **mobile touch screen do Devuan**, sem systemd, voltada ao
 > **Status honesto (27/12/2026):** o *userspace* mobile (rootfs Devuan Excalibur + Phosh)
 > está construído e **rodando dentro do Moto G9 Power** via chroot não destrutivo — veja
 > [docs/evidence/phone-chroot-phosh-headless.png](docs/evidence/phone-chroot-phosh-headless.png).
-> O **boot completo como sistema operacional do aparelho** ainda depende do port do kernel
-> mainline para a **variante de painel/touch do seu aparelho** (FocalTech FT8006S + `fts_ts`),
-> que difere da variante Tianma já suportada upstream. Nada foi gravado nas partições do
-> telefone. Detalhes em [docs/STATUS.md](docs/STATUS.md) e [docs/INSTALL.md](docs/INSTALL.md).
+> Para a troca de OS, o fork agora traz uma **série de patches mainline** para a variante
+> **DSBJ FocalTech FT8006S** (driver de painel DRM, DTS e driver SPI de touch com download
+> de firmware) em [`kernel/cebu-dsbj/`](kernel/cebu-dsbj/README.md), além do initramfs de
+> bring-up (console USB ACM/ECM + fbcon) e das ferramentas de boot/gravação
+> (`docs/SWITCH-OS.md`). Os drivers novos **compilam** (kernel 7.4.0-rc6 + DTB gerados),
+> mas o **primeiro boot em hardware ainda não foi validado**. Escolha do armazenamento do
+> rootfs: microSD (não apaga o Android) ou `userdata` interno (apaga os dados do Android)
+> — veja [docs/SWITCH-OS.md](docs/SWITCH-OS.md).
 
 ## O que já funciona (verificado)
 
@@ -29,7 +33,8 @@ versão **mobile touch screen do Devuan**, sem systemd, voltada ao
 | Sessão própria sem `gnome-session`/systemd | ✅ `devuan-mobile-session` + `init.d/devuan-mobile-phosh` | `extra/motorola-cebu/usr/local/bin/devuan-mobile-session` |
 | Touchscreen `fts_ts` reconhecido | ✅ (ver relatório de testes) | `docs/evidence/touch-test.log` |
 | DRM/DSI no kernel Android 4.19 | ⚠️ limitação | `msm_drm` não suporta *dumb buffers* → Phoc/Weston diretos falham; SurfaceFlinger detém o DRM master |
-| Boot/flash como SO principal | ⏳ pendente | falta driver mainline do painel DSBJ FocalTech FT8006S + touch `fts_ts`; `boards/motorola-cebu.sh` é experimental (DTB upstream só cobre Tianma) |
+| Kernel mainline DSBJ (painel FT8006S + touch `fts_ts`) | 🧪 compila; não testado em hardware | `kernel/cebu-dsbj/*.patch`, `build/kernel/Image.gz`, `sm6115-motorola-cebu-dsbj.dtb` |
+| Troca de OS (boot.img v2, initramfs ACM/ECM, imagem ext4, fastboot) | 🧰 ferramentas prontas | `mobile/scripts/{build-kernel,build-initramfs,build-bootimg,make-rootfs-image,switch-os}.sh`, `docs/SWITCH-OS.md` |
 
 Matriz completa: [docs/STATUS.md](docs/STATUS.md).
 
@@ -82,12 +87,39 @@ Requer `adb` autorizado e `adb root` funcional (LineageOS 23 `userdebug`). Tudo 
 ./mobile/scripts/chroot-remove.sh
 ```
 
+## Trocar o Android pelo Devuan Mobile
+
+Ferramentas e roteiro completo em [docs/SWITCH-OS.md](docs/SWITCH-OS.md):
+
+```bash
+./mobile/scripts/extract-vendor-firmware.sh   # firmware do touch extraído do próprio aparelho
+./mobile/scripts/build-kernel.sh              # kernel mainline + patches DSBJ (Docker arm64)
+./mobile/scripts/build-bootimg.sh             # boot.img v2 (kernel + DTB + initramfs ACM/ECM)
+./mobile/scripts/make-rootfs-image.sh         # imagem ext4 4 GiB (rótulo devuan-rootfs)
+./mobile/scripts/switch-os.sh backup          # backup de boot_a/boot_b em build/backup/
+./mobile/scripts/switch-os.sh test-boot       # fastboot boot (não grava nada)
+./mobile/scripts/switch-os.sh flash-kernel    # grava boot_b (rollback: switch-os.sh rollback)
+```
+
+O rootfs pode ficar em um **microSD** (não apaga o Android) ou no **`userdata` interno**
+(apaga os dados do Android; exige `--erase-userdata`). O `/data` atual do Android usa
+criptografia de metadados (dm-default-key) e não é legível pelo kernel mainline.
+
 ## Estrutura do repositório
 
 ```
-boards/motorola-cebu.sh        # board arm-sdk (kernel mainline experimental + boot.img v2 cebu)
+boards/motorola-cebu.sh        # board arm-sdk (kernel mainline + boot.img v2 cebu)
+boards/kernel-configs/cebu.fragment  # fragmento de config do kernel SM6115/DSBJ
 extra/motorola-cebu/           # overlay do rootfs (sessão, init.d, phoc.ini, polkit, motd…)
+kernel/cebu-dsbj/              # patches mainline: painel FT8006S, DTS DSBJ, touch FTS SPI
 mobile/
+  initramfs/init               # initramfs de bring-up: USB ACM/ECM, fbcon, busca do rootfs
+  scripts/build-kernel.sh      # compila kernel + DTB no Docker (volume devuan-mobile-kernel)
+  scripts/build-initramfs.sh   # monta o initramfs busybox
+  scripts/build-bootimg.sh     # empacota boot.img v2 (mkbootimg-v2.py)
+  scripts/make-rootfs-image.sh # imagem ext4 do rootfs (microSD ou userdata)
+  scripts/switch-os.sh         # backup/test-boot/flash-kernel/flash-rootfs-internal/rollback
+  scripts/extract-vendor-firmware.sh  # extrai firmware do touch do /vendor/firmware via adb
   build.sh                     # build reproduzível via Docker arm64
   docker/builder.Dockerfile    # ambiente de build (debootstrap + keyring oficial Devuan)
   docker/devuan-archive-keyring.gpg

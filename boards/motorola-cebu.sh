@@ -37,6 +37,15 @@
 #   - Especificações do Moto G9 Power: 720x1640, 4 GB RAM, 128 GB, A/B dynamic
 #     partitions (boot_a/b = 96 MiB, sem vendor_boot), super ~9.1 GiB.
 #
+# PATCHES MAINLINE (kernel/cebu-dsbj/ + mobile/scripts/build-kernel.sh):
+#   - 0001 dt-bindings do painel FocalTech FT8006S (DSBJ)
+#   - 0002 driver DRM panel-focaltech-ft8006s (sequência de init de 114 comandos
+#     extraída da DTSI downstream dsi-panel-moto-ft8006s-dsbj-hdplus-video.dtsi)
+#   - 0003 DTS sm6115-motorola-cebu-dsbj (painel + nó SPI do touch)
+#   - 0004 driver SPI focaltech-ft8006s-ts (baixa o firmware
+#     focaltech_ts_fw_dsbj.bin para a PRAM; extraído do /vendor/firmware do aparelho)
+#   A configuração usada é boards/kernel-configs/cebu.fragment sobre `make defconfig`.
+#
 # Cabeçalho do boot.img original (boot_b stock, LineageOS 23, 31/01/2026):
 #   header_version=2  page_size=4096  os_version=16.0.0  os_patch_level=2026-01
 #   kernel_addr=0x00008000  ramdisk_addr=0x01000000  tags_addr=0x00000100
@@ -97,7 +106,7 @@ build_kernel_arm64() {
 		fi
 
 		make $MAKEOPTS ARCH=arm64 CROSS_COMPILE=$compiler \
-			Image.gz modules qcom/sm6115-motorola-cebu-tianma.dtb || { zerr; return 1; }
+			Image.gz modules qcom/sm6115-motorola-cebu-dsbj.dtb || { zerr; return 1; }
 
 		sudo -E PATH="$PATH" make $MAKEOPTS ARCH=arm64 CROSS_COMPILE=$compiler \
 			INSTALL_MOD_PATH="$strapdir" modules_install || { zerr; return 1; }
@@ -119,13 +128,14 @@ postbuild() {
 
 	pushd "$R/tmp/kernels/$device_name/${device_name}-linux" || { zerr; return 1; }
 		# Empacota boot.img no formato do Moto G9 Power (header v2, A/B).
-		# Requer mkbootimg do AOSP (não incluso no Ubuntu/Debian).
-		# ATENÇÃO: DTB e drivers de painel/touch só cobrem a variante Tianma.
-		mkbootimg \
-			--header_version 2 \
+		# Preferimos o empacotador em Python do fork (não exige mkbootimg do AOSP):
+		#   mobile/scripts/mkbootimg-v2.py
+		# ATENÇÃO: o DTB/driver de painel são da variante DSBJ FT8006S; o
+		# driver de touch é experimental (ver kernel/cebu-dsbj/README.md).
+		python3 "$R/mobile/scripts/mkbootimg-v2.py" \
 			--kernel arch/arm64/boot/Image.gz \
 			--ramdisk "$R/dist/initramfs.cpio.gz" \
-			--dtb arch/arm64/boot/dts/qcom/sm6115-motorola-cebu-tianma.dtb \
+			--dtb arch/arm64/boot/dts/qcom/sm6115-motorola-cebu-dsbj.dtb \
 			--base 0x00000000 \
 			--kernel_offset 0x00008000 \
 			--ramdisk_offset 0x01000000 \
@@ -134,7 +144,7 @@ postbuild() {
 			--dtb_offset 0x01f00000 \
 			--pagesize 4096 \
 			--os_version 16.0.0 --os_patch_level 2026-01 \
-			--cmdline "console=ttyMSM0,115200n8 earlycon root=PARTLABEL=cebu-root rootfstype=$rootfs rootwait rw audit=0" \
+			--cmdline "console=ttyMSM0,115200n8 earlycon=msm_geni_serial,0x4a90000 console=tty0 rootwait rw audit=0" \
 			-o "$R/dist/motorola-cebu-boot.img" || { zerr; return 1; }
 	popd
 }

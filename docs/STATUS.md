@@ -18,9 +18,12 @@ Aparelho alvo: **Motorola Moto G9 Power XT2091-4** (`cebu`, SM6115/Snapdragon 66
 | Display no chroot (kernel Android 4.19) | ⚠️ bloqueado | `msm_drm` do LineageOS 4.19 não anuncia `DRM_CAP_DUMB_BUFFER`; `SurfaceFlinger` é dono do DRM master; não há `/dev/tty0`/VT. Phoc/Weston diretos falham ("not a KMS device") e `WLR_BACKENDS=headless,libinput` com `LIBSEAT_BACKEND=builtin` falha em `libseat: Could not open terminal for VT 0`. Por isso a UI é testada em `WLR_BACKENDS=headless` + `WLR_RENDERER=pixman` (sem input ao vivo; o toque é validado separadamente com `evtest`/`libinput debug-events`) |
 | Renderização por software (pixman) no aparelho | ✅ | screenshot gerado no próprio celular com `grim` |
 | Wi-Fi/BT/GPU/áudio/câmera/telefonia | ⏳ | firmware incluído no rootfs (`firmware-qcom-soc`, `firmware-misc-nonfree`), mas depende de kernel mainline + userspace de modem; no chroot Android os drivers são os do Android |
-| Kernel mainline do `cebu` | ⚠️ parcial | `valpackett/linux-qclaptops` (`uwu-next`) só tem DTS/driver para a variante **Tianma** (painel Novatek NT36525B + touch Novatek SPI) |
-| Painel DSBJ FocalTech **FT8006S** + touch `fts_ts` | ❌ pendente | é a variante da **sua** unidade (`qcom,mdss_dsi_ft8006s_dsbj_video`, `fts_ts` em `spi0.0`); não há driver mainline/DTS ainda |
-| Boot completo / flash | ⏳ não habilitado | `boards/motorola-cebu.sh` gera `boot.img` v2 experimental só para Tianma; **não gravar** em unidade FT8006S |
+| Kernel mainline do `cebu` | ⚠️ parcial upstream | `valpackett/linux-qclaptops` (`uwu-next`, base `b97bcfe6f`, Linux 7.4.0-rc6) só tem DTS/driver para a variante **Tianma** (painel Novatek NT36525B + touch Novatek SPI) |
+| Patches DSBJ: painel FocalTech **FT8006S** | 🧪 compila; não testado em hardware | `kernel/cebu-dsbj/000{1,2,3}-*.patch` (binding, driver DRM com a sequência de 114 comandos da DTSI downstream, DTS `sm6115-motorola-cebu-dsbj.dts`) |
+| Patches DSBJ: touch FocalTech **FT8006S_AA SPI** | 🧪 compila; não testado em hardware | `kernel/cebu-dsbj/0004-*.patch` (porta do driver downstream `focaltech_0flash_mmi`: protocolo SPI v1.1, download do firmware `focaltech_ts_fw_dsbj.bin` para PRAM + ECC, reporte MT-B de 10 toques) |
+| Kernel/DTB/initramfs/boot.img v2 | ✅ gerados | `mobile/scripts/{build-kernel,build-initramfs,build-bootimg}.sh`, `mkbootimg-v2.py` (validado contra o `boot_b` stock) |
+| Imagem rootfs ext4 (`devuan-rootfs`) e initramfs ACM/ECM | ✅ ferramentas prontas | `make-rootfs-image.sh`, `mobile/initramfs/init` (console USB ACM + rede ECM + fbcon + switch_root) |
+| Boot completo / flash | ⏳ primeiro teste pendente | ferramentas em `mobile/scripts/switch-os.sh` e roteiro em `docs/SWITCH-OS.md`; armazenamento do rootfs: microSD (não apaga Android) ou `userdata` (apaga dados; `/data` atual é criptografado com dm-default-key) |
 
 ## O que foi verificado no aparelho (evidências)
 

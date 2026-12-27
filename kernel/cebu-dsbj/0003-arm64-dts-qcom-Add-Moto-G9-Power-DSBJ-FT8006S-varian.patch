@@ -1,0 +1,159 @@
+From b92180a03881a9837337428d59ecf4725bd744d7 Mon Sep 17 00:00:00 2001
+From: omena <302196671+ypernicosis@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 18:35:19 +0000
+Subject: [PATCH 3/4] arm64: dts: qcom: Add Moto G9 Power (DSBJ FT8006S)
+ variant
+
+Add a device tree for Moto G9 Power (cebu) units that use the DSBJ FocalTech FT8006S panel and the FocalTech FT8006S_AA SPI touchscreen, as identified by msm_drm.dsi_display0=qcom,mdss_dsi_ft8006s_dsbj_video and the fts_ts input device on these XT2091-4 phones.
+
+Compared to the Tianma/Novatek variant, this enables the panel node with the FocalTech FT8006S compatibles (AW99703 backlight, same 6 V LCDB rails and 1.8 V vddi), and adds the SPI0 touchscreen node with the downstream GPIOs (reset GPIO 66 active low, interrupt GPIO 67 falling edge, 8 MHz SPI) and DSBJ pinctrl settings. The panel reset line stays untouched (always high).
+
+Signed-off-by: omena <302196671+ypernicosis@users.noreply.github.com>
+---
+ arch/arm64/boot/dts/qcom/Makefile             |   1 +
+ .../dts/qcom/sm6115-motorola-cebu-dsbj.dts    | 121 ++++++++++++++++++
+ 2 files changed, 122 insertions(+)
+ create mode 100644 arch/arm64/boot/dts/qcom/sm6115-motorola-cebu-dsbj.dts
+
+diff --git a/arch/arm64/boot/dts/qcom/Makefile b/arch/arm64/boot/dts/qcom/Makefile
+index 8453a60dd..2579022e5 100644
+--- a/arch/arm64/boot/dts/qcom/Makefile
++++ b/arch/arm64/boot/dts/qcom/Makefile
+@@ -451,6 +451,7 @@ dtb-$(CONFIG_ARCH_QCOM)	+= sm4450-qrd.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6115-fxtec-pro1x.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6115-xiaomi-lemon.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6115-motorola-cebu-tianma.dtb
++dtb-$(CONFIG_ARCH_QCOM)	+= sm6115-motorola-cebu-dsbj.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6115-motorola-guamp-holitech.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6115p-lenovo-j606f.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6125-sony-xperia-seine-pdx201.dtb
+diff --git a/arch/arm64/boot/dts/qcom/sm6115-motorola-cebu-dsbj.dts b/arch/arm64/boot/dts/qcom/sm6115-motorola-cebu-dsbj.dts
+new file mode 100644
+index 000000000..fd01e3a3b
+--- /dev/null
++++ b/arch/arm64/boot/dts/qcom/sm6115-motorola-cebu-dsbj.dts
+@@ -0,0 +1,121 @@
++// SPDX-License-Identifier: (GPL-2.0+ OR BSD-3-Clause)
++/*
++ * Motorola Moto G9 Power (cebu) - DSBJ / FocalTech FT8006S variant.
++ *
++ * This is the panel/touch variant found on XT2091-4 units whose Android
++ * cmdline has msm_drm.dsi_display0=qcom,mdss_dsi_ft8006s_dsbj_video and a
++ * FocalTech fts_ts touchscreen on SPI0.
++ *
++ * Panel/touch initialisation data is derived from the downstream Motorola
++ * kernel (dsi-panel-moto-ft8006s-dsbj-hdplus-video.dtsi and
++ * bengal-cebu-touchscreen-overlay.dtsi).
++ */
++
++/dts-v1/;
++
++#include "sm6115-motorola-cebu.dtsi"
++
++/ {
++	model = "Motorola Moto G9 Power (DSBJ FT8006S)";
++	compatible = "motorola,cebu-dsbj", "motorola,cebu", "qcom,sm6115";
++};
++
++&panel {
++	compatible = "focaltech,ft8006s-dsbj-cebu", "focaltech,ft8006s";
++
++	/*
++	 * Do not use reset-gpios: the downstream DT keeps the panel reset line
++	 * always high (qcom,mdss-dsi-reset-always-high) and toggles only the
++	 * touch reset GPIO when powering on.
++	 */
++	backlight = <&aw99703>;
++
++	vddi-supply = <&pm6125_l9a>;
++
++	status = "okay";
++};
++
++&pmi632_lcdb {
++	status = "okay";
++};
++
++&pmi632_lcdb_ldo {
++	regulator-min-microvolt = <6000000>;
++	regulator-max-microvolt = <6000000>;
++};
++
++&pmi632_lcdb_ncp {
++	regulator-min-microvolt = <6000000>;
++	regulator-max-microvolt = <6000000>;
++};
++
++&qup_spi0_default {
++	drive-strength = <8>;
++	/delete-property/ bias-pull-up;
++	bias-disable;
++};
++
++&spi0 {
++	status = "okay";
++
++	touchscreen@0 {
++		compatible = "focaltech,ft8006s-ts";
++		reg = <0>;
++
++		spi-max-frequency = <8000000>;
++
++		interrupts-extended = <&tlmm 67 IRQ_TYPE_EDGE_FALLING>;
++		reset-gpios = <&tlmm 66 GPIO_ACTIVE_LOW>;
++
++		pinctrl-0 = <&ts_int_default &ts_reset_default>;
++		pinctrl-1 = <&ts_int_sleep &ts_reset_sleep>;
++		pinctrl-names = "default", "sleep";
++
++		vcc-supply = <&pmi632_lcdb_ldo>;
++		iovcc-supply = <&pm6125_l9a>;
++		panel = <&panel>;
++
++		/*
++		 * FT8006S_AA is a firmware-less ("0flash") controller: at boot
++		 * the driver downloads these Motorola firmware files, which must
++		 * be extracted from the phone's /vendor/firmware (not shipped in
++		 * this repository).
++		 */
++		firmware-name = "qcom/sm6115/Motorola/cebu/focaltech_ts_fw_dsbj.bin";
++
++		touchscreen-size-x = <720>;
++		touchscreen-size-y = <1640>;
++
++		status = "okay";
++	};
++};
++
++&tlmm {
++	ts_reset_default: ts-reset-default-state {
++		pins = "gpio66";
++		function = "gpio";
++		drive-strength = <8>;
++		bias-pull-up;
++	};
++
++	ts_reset_sleep: ts-reset-sleep-state {
++		pins = "gpio66";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-pull-down;
++	};
++
++	ts_int_default: ts-int-default-state {
++		pins = "gpio67";
++		function = "gpio";
++		drive-strength = <8>;
++		bias-pull-up;
++	};
++
++	ts_int_sleep: ts-int-sleep-state {
++		pins = "gpio67";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-disable;
++	};
++};
+-- 
+2.53.0
+
