@@ -1,0 +1,78 @@
+# Moto G9 Power (cebu) - fatos coletados via adb em 2026-12-27T18:12:16Z
+
+## Identidade / build
+ro.product.model=moto g(9) power
+ro.product.device=cebu
+ro.boot.hardware.sku=XT2091-4
+ro.product.manufacturer=motorola
+ro.build.display.id=BP2A.250805.005
+ro.build.version.release=16
+ro.build.version.sdk=36
+ro.build.type=userdebug
+ro.build.fingerprint=motorola/cebu_retail/cebu:11/RZCS31.Q2-57-12-14/3d8395:user/release-keys
+ro.boot.verifiedbootstate=orange
+ro.boot.slot_suffix=_b
+ro.boot.hardware=qcom
+ro.boot.product.hardware.sku=d
+ro.boot.carrier=retbr
+
+## Kernel / SoC / memória
+Linux localhost 4.19.325-cip127-st11-perf-gf15ef248ece8 #1 SMP PREEMPT Sat Jan 31 03:36:20 UTC 2026 aarch64 Toybox
+
+MemTotal:        3829628 kB
+MemFree:          131864 kB
+
+Processor	: AArch64 Processor rev 2 (aarch64)
+
+cgroup_disable=pressure rcupdate.rcu_expedited=1 rcu_nocbs=0-7 kpti=off androidboot.hardware=qcom androidboot.memcg=1 console=null loop.max_part=7 lpm_levels.sleep_disabled=1 msm_rtb.filter=0x237 service_locator.enable=1 swiotlb=2048 quiet androidboot.verifiedbootstate=orange androidboot.keymaster=1 androidboot.bootdevice=4744000.sdhci androidboot.fstab_suffix=emmc androidboot.boot_devices=soc/4744000.sdhci androidboot.serialno=0072096590 androidboot.device=cebu androidboot.revision=pvt androidboot.hwrev=0xC000 androidboot.radio=LATAMCAP androidboot.powerup_reason=0x00004000 androidboot.bootreason=reboot msm_poweroff.download_mode=0 wifimacaddr=0C:EC:8D:CA:CC:49,0C:EC:8D:CA:CC:4A androidboot.btmacaddr=0C:EC:8D:CA:CC:48 androidboot.bootloader=MBM-3.0-cebu_retail-5a987d919e9-221115 androidboot.carrier=retbr androidboot.hardware.sku=XT2091-4 androidboot.mode=normal androidboot.baseband=msm msm_drm.dsi_display0=qcom,mdss_dsi_ft8006s_dsbj_video: androidboot.slot_suffix=_b rootwait ro init=/init androidboot.dtbo_idx=0 androidboot.dtb_idx=0 storage_mfrid=0x15 androidboot.dualsim=true androidboot.secure_hardware=1 androidboot.cid=0x0032 androidboot.write_protect=0 androidboot.bl_state=2 androidboot.ssm_data=00000000000FDDD0
+
+## Tela / densidade
+Physical size: 720x1640
+Physical density: 280
+  DisplayDeviceInfo{"Ecrã Integrado": uniqueId="local:4630946747577212033", 720 x 1640, modeId 1, renderFrameRate 60.000004, hasArrSupport false, frameRateCategoryRate FrameRateCategoryRate {normal=60.0, high=90.0}, supp
+    mBaseDisplayInfo=DisplayInfo{"Ecrã Integrado", displayId 0, displayGroupId 0, FLAG_SECURE, FLAG_SUPPORTS_PROTECTED_BUFFERS, FLAG_TRUSTED, real 720 x 1640, largest app 720 x 1640, smallest app 720 x 1640, appVsyncOff 
+
+## Armazenamento / partições
+/dev/block/dm-42 105G  12G   93G  12% /data/user/0
+
+lrwxrwxrwx 1 root root 21 1970-01-18 09:50 boot_a -> /dev/block/mmcblk0p36
+lrwxrwxrwx 1 root root 21 1970-01-18 09:50 boot_b -> /dev/block/mmcblk0p37
+lrwxrwxrwx 1 root root 21 1970-01-18 09:50 dtbo_a -> /dev/block/mmcblk0p38
+lrwxrwxrwx 1 root root 21 1970-01-18 09:50 dtbo_b -> /dev/block/mmcblk0p39
+lrwxrwxrwx 1 root root 21 1970-01-18 09:50 recovery_a -> /dev/block/mmcblk0p40
+lrwxrwxrwx 1 root root 21 1970-01-18 09:50 recovery_b -> /dev/block/mmcblk0p41
+lrwxrwxrwx 1 root root 21 1970-01-18 09:50 super -> /dev/block/mmcblk0p75
+lrwxrwxrwx 1 root root 21 1970-01-18 09:50 userdata -> /dev/block/mmcblk0p77
+
+
+
+## Tamanhos das partições (512 B/setor, de /sys/class/block/*/size)
+boot_a       /dev/block/mmcblk0p36        setores=196608      bytes=100663296     (96.0 MiB)
+boot_b       /dev/block/mmcblk0p37        setores=196608      bytes=100663296     (96.0 MiB)
+recovery_a   /dev/block/mmcblk0p40        setores=204800      bytes=104857600     (100.0 MiB)
+recovery_b   /dev/block/mmcblk0p41        setores=204800      bytes=104857600     (100.0 MiB)
+dtbo_a       /dev/block/mmcblk0p38        setores=49152       bytes=25165824      (24.0 MiB)
+dtbo_b       /dev/block/mmcblk0p39        setores=49152       bytes=25165824      (24.0 MiB)
+super        /dev/block/mmcblk0p75        setores=19068928    bytes=9763291136    (9.09 GiB)
+userdata     /dev/block/mmcblk0p77        setores=220995551   bytes=113149722112  (105.38 GiB)
+
+## DRM / display (kernel Android)
+drm 1.1.0 20060810
+/sys/class/drm/card0-DSI-1: status=connected modes=720x1640x60x149663vid
+card0
+renderD128
+(sem /dev/fb*)
+
+## Touchscreen (resumo; completo em touch-test.log)
+add device 1: /dev/input/event2
+  name:     "fts_ts"
+  events:
+    KEY (0001): BTN_TOUCH            
+    ABS (0003): ABS_MT_SLOT           : value 0, min 0, max 9, fuzz 0, flat 0, resolution 0
+                ABS_MT_TOUCH_MAJOR    : value 0, min 0, max 255, fuzz 0, flat 0, resolution 0
+                ABS_MT_POSITION_X     : value 0, min 0, max 720, fuzz 0, flat 0, resolution 0
+                ABS_MT_POSITION_Y     : value 0, min 0, max 1640, fuzz 0, flat 0, resolution 0
+                ABS_MT_TRACKING_ID    : value 0, min 0, max 65535, fuzz 0, flat 0, resolution 0
+                ABS_MT_PRESSURE       : value 0, min 0, max 255, fuzz 0, flat 0, resolution 0
+  input props:
+    INPUT_PROP_DIRECT

@@ -1,0 +1,12 @@
+.git
+.cache
+build
+tmp
+docs
+extra
+lib
+boards
+sdk
+config
+mobile/packages
+mobile/scripts

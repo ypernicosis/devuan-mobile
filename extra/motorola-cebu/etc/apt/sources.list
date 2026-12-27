@@ -1,0 +1,3 @@
+deb https://packages.devuan.org/merged excalibur main contrib non-free non-free-firmware
+deb https://packages.devuan.org/merged excalibur-updates main contrib non-free non-free-firmware
+deb https://packages.devuan.org/merged excalibur-security main contrib non-free non-free-firmware

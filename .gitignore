@@ -1,0 +1,7 @@
+build/
+.cache/
+tmp/
+*.tar.zst
+*.tar.gz
+*.img
+!docs/evidence/*.png

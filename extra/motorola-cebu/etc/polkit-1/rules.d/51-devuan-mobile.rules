@@ -1,0 +1,8 @@
+// Devuan Mobile: permite ao grupo netdev gerenciar conexões do NetworkManager
+// mesmo sem uma sessão systemd-logind registrada no polkit.
+polkit.addRule(function(action, subject) {
+    if (action.id.indexOf("org.freedesktop.NetworkManager.") === 0 &&
+        subject.isInGroup("netdev")) {
+        return polkit.Result.YES;
+    }
+});

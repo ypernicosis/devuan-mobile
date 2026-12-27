@@ -1,0 +1,72 @@
+#!/bin/sh
+# Devuan Mobile - lançador da sessão móvel Phosh (sem systemd / sem gnome-session)
+#
+# Uso normal (boot real): iniciado por /etc/init.d/devuan-mobile-phosh como usuário devuan.
+# Teste em chroot (sem DRM): WLR_BACKENDS=headless WLR_RENDERER=pixman ...
+set -u
+
+# Garante um barramento D-Bus de sessão (o phoc e o phosh precisam dele).
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && command -v dbus-run-session >/dev/null 2>&1; then
+    exec dbus-run-session -- "$0" "$@"
+fi
+
+export XDG_CURRENT_DESKTOP=Phosh:GNOME
+export XDG_SESSION_TYPE=wayland
+export XDG_SESSION_DESKTOP=phosh
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+export WLR_BACKENDS="${WLR_BACKENDS:-drm,libinput}"
+export LIBSEAT_BACKEND="${LIBSEAT_BACKEND:-seatd}"
+mkdir -p "$XDG_RUNTIME_DIR" 2>/dev/null || true
+chmod 700 "$XDG_RUNTIME_DIR" 2>/dev/null || true
+
+PHOC_INI=/etc/phosh/phoc.ini
+[ -f "$PHOC_INI" ] || PHOC_INI=/usr/share/phosh/phoc.ini
+
+log() { echo "devuan-mobile-session: $*"; }
+
+PIDS=""
+cleanup() {
+    for p in $PIDS; do kill "$p" 2>/dev/null || true; done
+}
+trap cleanup EXIT INT TERM
+
+/usr/bin/phoc -S -C "$PHOC_INI" > "$XDG_RUNTIME_DIR/phoc.log" 2>&1 &
+PHOC_PID=$!
+PIDS="$PIDS $PHOC_PID"
+
+i=0
+while [ ! -S "$XDG_RUNTIME_DIR/wayland-0" ] && [ "$i" -lt 50 ]; do
+    sleep 0.2
+    i=$((i + 1))
+done
+if [ ! -S "$XDG_RUNTIME_DIR/wayland-0" ]; then
+    log "phoc não subiu; veja $XDG_RUNTIME_DIR/phoc.log"
+    exit 1
+fi
+export WAYLAND_DISPLAY=wayland-0
+
+# Teclado virtual: phosh-osk-stub é o padrão do Phosh 0.46; squeekboard fica de fallback.
+if command -v phosh-osk-stub >/dev/null 2>&1; then
+    /usr/bin/phosh-osk-stub --allow-replacement > "$XDG_RUNTIME_DIR/osk.log" 2>&1 &
+    PIDS="$PIDS $!"
+elif command -v squeekboard >/dev/null 2>&1; then
+    /usr/bin/squeekboard > "$XDG_RUNTIME_DIR/osk.log" 2>&1 &
+    PIDS="$PIDS $!"
+fi
+
+# Daemons de sessão do GNOME usados pelo Phosh. Sem systemd/gnome-session nós os
+# iniciamos diretamente; os que precisam de elogind/upower apenas registram aviso
+# quando rodando em chroot.
+for d in gsd-a11y-settings gsd-color gsd-datetime gsd-housekeeping gsd-keyboard \
+         gsd-media-keys gsd-power gsd-rfkill gsd-screensaver-proxy \
+         gsd-usb-protection gsd-wwan gsd-wacom; do
+    if [ -x "/usr/libexec/$d" ]; then
+        "/usr/libexec/$d" >/dev/null 2>&1 &
+        PIDS="$PIDS $!"
+    fi
+done
+
+/usr/libexec/phosh > "$XDG_RUNTIME_DIR/phosh.log" 2>&1 &
+PIDS="$PIDS $!"
+
+wait "$PHOC_PID"

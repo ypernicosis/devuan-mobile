@@ -1,0 +1,4 @@
+# Motorola Moto G9 Power (cebu / SM6115 "bengal") - extras de hardware
+# Firmware não-livre necessário para Wi-Fi/BT/GPU (Adreno 610) em kernel mainline.
+firmware-qcom-soc
+firmware-misc-nonfree

@@ -1,0 +1,79 @@
+# Devuan Mobile - Phosh touch UI stack (Devuan Excalibur / arm64)
+# Instalado com --no-install-recommends por mobile/scripts/build-rootfs.sh
+
+# --- Shell móvel (Phosh) ---
+phosh-full
+phosh-phone
+phosh-mobile-settings
+phosh-tour
+phosh-plugins
+phrog
+squeekboard
+phosh-osk-stub
+
+# --- Aplicativos de toque ---
+gnome-console
+gnome-text-editor
+nautilus
+gnome-contacts
+gnome-calendar
+gnome-weather
+gnome-maps
+eog
+loupe
+gnome-clocks
+powersupply-gtk
+portfolio-filemanager
+epiphany-browser
+firefox-esr
+
+# --- Wayland / sessão / portais ---
+seatd
+xdg-desktop-portal-gtk
+xdg-desktop-portal-wlr
+xwayland
+wlr-randr
+
+# --- Diagnóstico e entrada (touchscreen / DRM / GPU) ---
+udev
+eudev
+libinput-tools
+evtest
+evemu-tools
+libdrm-tests
+mesa-utils
+kmscube
+weston
+cage
+grim
+wtype
+wl-clipboard
+
+# --- Rede, som, energia e conectividade ---
+network-manager-gnome
+bluez
+zram-tools
+feedbackd-device-themes
+alsa-ucm-conf
+
+# --- Fontes e tema ---
+fonts-noto-core
+fonts-noto-color-emoji
+fonts-dejavu-core
+adwaita-icon-theme
+gnome-themes-extra
+sound-theme-phosh
+
+# --- Utilitários base ---
+sudo
+openssh-server
+curl
+wget
+nano
+htop
+less
+procps
+iproute2
+iputils-ping
+ca-certificates
+gnupg

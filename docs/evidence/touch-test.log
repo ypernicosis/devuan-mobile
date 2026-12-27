@@ -1,0 +1,77 @@
+# Devuan Mobile - teste de touchscreen (fts_ts)
+# data (UTC): 2026-12-27T18:23:13Z
+# aparelho: moto g(9) power cebu 
+
+## 1. Android getevent -lp /dev/input/event2 (capacidades do fts_ts)
+add device 1: /dev/input/event2
+  name:     "fts_ts"
+  events:
+    KEY (0001): BTN_TOUCH            
+    ABS (0003): ABS_MT_SLOT           : value 0, min 0, max 9, fuzz 0, flat 0, resolution 0
+                ABS_MT_TOUCH_MAJOR    : value 0, min 0, max 255, fuzz 0, flat 0, resolution 0
+                ABS_MT_POSITION_X     : value 0, min 0, max 720, fuzz 0, flat 0, resolution 0
+                ABS_MT_POSITION_Y     : value 0, min 0, max 1640, fuzz 0, flat 0, resolution 0
+                ABS_MT_TRACKING_ID    : value 0, min 0, max 65535, fuzz 0, flat 0, resolution 0
+                ABS_MT_PRESSURE       : value 0, min 0, max 255, fuzz 0, flat 0, resolution 0
+  input props:
+    INPUT_PROP_DIRECT
+
+## 2. evtest /dev/input/event2 dentro do chroot Devuan (com toque injetado em t≈4s)
+Input driver version is 1.0.1
+Input device ID: bus 0x1c vendor 0x0 product 0x0 version 0x0
+Input device name: "fts_ts"
+Supported events:
+  Event type 0 (EV_SYN)
+  Event type 1 (EV_KEY)
+    Event code 330 (BTN_TOUCH)
+  Event type 3 (EV_ABS)
+    Event code 47 (ABS_MT_SLOT)
+      Value      0
+      Min        0
+      Max        9
+    Event code 48 (ABS_MT_TOUCH_MAJOR)
+      Value      0
+      Min        0
+      Max      255
+    Event code 53 (ABS_MT_POSITION_X)
+      Value      0
+      Min        0
+      Max      720
+    Event code 54 (ABS_MT_POSITION_Y)
+      Value      0
+      Min        0
+      Max     1640
+    Event code 57 (ABS_MT_TRACKING_ID)
+      Value      0
+      Min        0
+      Max    65535
+    Event code 58 (ABS_MT_PRESSURE)
+      Value      0
+      Min        0
+      Max      255
+Properties:
+  Property type 1 (INPUT_PROP_DIRECT)
+Testing ... (interrupt to exit)
+Event: time 1798395798.218066, type 3 (EV_ABS), code 57 (ABS_MT_TRACKING_ID), value 100
+Event: time 1798395798.218066, type 3 (EV_ABS), code 53 (ABS_MT_POSITION_X), value 100
+Event: time 1798395798.218066, type 3 (EV_ABS), code 54 (ABS_MT_POSITION_Y), value 850
+Event: time 1798395798.218066, type 3 (EV_ABS), code 58 (ABS_MT_PRESSURE), value 60
+Event: time 1798395798.218066, type 1 (EV_KEY), code 330 (BTN_TOUCH), value 1
+Event: time 1798395798.218066, -------------- SYN_REPORT ------------
+Event: time 1798395798.638199, type 3 (EV_ABS), code 53 (ABS_MT_POSITION_X), value 110
+Event: time 1798395798.638199, type 3 (EV_ABS), code 54 (ABS_MT_POSITION_Y), value 860
+Event: time 1798395798.638199, type 3 (EV_ABS), code 58 (ABS_MT_PRESSURE), value 70
+Event: time 1798395798.638199, -------------- SYN_REPORT ------------
+Event: time 1798395799.045896, type 3 (EV_ABS), code 57 (ABS_MT_TRACKING_ID), value -1
+Event: time 1798395799.045896, type 1 (EV_KEY), code 330 (BTN_TOUCH), value 0
+Event: time 1798395799.045896, -------------- SYN_REPORT ------------
+
+## 3. libinput debug-events no chroot Devuan (mesma pilha do Phoc/Phosh)
+udev data (input): 9 dispositivo(s)
+-event2   DEVICE_ADDED                 fts_ts                            seat0 default group1  cap:t ntouches 10 calib
+ event2   TOUCH_DOWN                   +0.000s	0 (0) 13.87/51.80 (100.00/850.00mm)
+ event2   TOUCH_FRAME                  +0.000s	
+ event2   TOUCH_MOTION                 +0.429s	0 (0) 15.26/52.41 (110.00/860.00mm)
+ event2   TOUCH_FRAME                  +0.429s	
+ event2   TOUCH_UP                     +0.829s	0 (0)
+ event2   TOUCH_FRAME                  +0.829s	

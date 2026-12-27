@@ -1,0 +1,8 @@
+# Saída de mobile/scripts/chroot-run-phosh-headless.sh em 2026-12-27 (rootfs final, 1012 pacotes)
+==> Iniciando Phosh headless (WLR_BACKENDS=headless, WLR_RENDERER=pixman) no chroot do aparelho
+phosh: phosh-main-Message: 18:23:04.855: Phosh ready after 2.69s
+-rw-rw-rw-. 1 root root 26539 Dec 27 18:23 /tmp/phosh-headless.png
+==> Capturando screenshot
+/data/local/tmp/devuan/tmp/phosh-headless.png: 1 file pulled, 0 skipped. 10.3 MB/s (26539 bytes in 0.002s)
+==> Screenshot salvo em: /Users/omena/Documents/Projeto Padrão/devuan-mobile/build/phone-phosh-headless.png
+/Users/omena/Documents/Projeto Padrão/devuan-mobile/build/phone-phosh-headless.png: PNG image data, 720 x 1640, 8-bit/color RGB, non-interlaced

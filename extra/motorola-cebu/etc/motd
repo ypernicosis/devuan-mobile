@@ -1,0 +1,11 @@
+
+  ____                      __  __       _     _          
+ |  _ \  _____   ___   _ _  |  \/  | ___ | |__ (_) ___ ___ 
+ | | | |/ _ \ \ / / | | | | | |\/| |/ _ \| '_ \| |/ __/ _ \
+ | |_| |  __/\ V /| |_| | | | |  | | (_) | |_) | | (_|  __/
+ |____/ \___| \_/  \__,_|_| |_|  |_|\___/|_.__/|_|\___\___|
+
+ Devuan Mobile 6.0 (Excalibur) - perfil motorola-cebu (Moto G9 Power)
+ Sem systemd: sysvinit-core + eudev + elogind/seatd + Phosh 0.46
+ Sessão gráfica: /usr/local/bin/devuan-mobile-session (init.d: devuan-mobile-phosh)
+ Dados do dispositivo: devuan-mobile-info

@@ -1,0 +1,22 @@
+magic                : ANDROID!
+kernel_size          : 0x1e3e818 (31713304 bytes)
+kernel_addr          : 0x00008000
+ramdisk_size         : 0x1a2ec3 (1715907 bytes)
+ramdisk_addr         : 0x01000000
+second_size          : 0x0
+second_addr          : 0x00000000
+tags_addr            : 0x00000100
+page_size            : 4096
+header_version       : 2
+os_version           : 0x200001a1 -> versão 16.0.0, patch 0026-01
+cmdline              : androidboot.console=ttyMSM0 androidboot.hardware=qcom androidboot.memcg=1 console=ttyMSM0,115200n8 earlycon=msm_geni_serial,0x4a90000 loop.max_part=7 lpm_levels.sleep_disabled=1 msm_rtb.filter=0x237 service_locator.enable=1 swiotlb=2048
+extra_cmdline        : 
+recovery_dtbo_size   : 0x0
+recovery_dtbo_offset : 0x0
+header_size          : 1660
+dtb_size             : 0x4e11f (319775 bytes)
+dtb_addr             : 0x01f00000
+tamanho_calculado    : 33759232 bytes (32.20 MiB) para page_size=4096
+
+arquivo: boot_b-stock.img (100663296 bytes, dump de /dev/block/by-name/boot_b em 27/12/2026)
+e3babc4929b48707ab559aa0657aaf1ba5cab3fb378955e28285049791a6bf4b  .cache/bootinfo/boot_b-stock.img

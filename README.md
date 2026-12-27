@@ -1,88 +1,135 @@
-arm-sdk
-=======
+# Devuan Mobile — perfil `motorola-cebu` (Moto G9 Power)
 
-arm-sdk is simple distro build system aimed at embedded ARM devices. It was
-first conceived as a component of the Devuan SDK, but now it aims to
-support multiple Linux distributions.
+Fork do **[devuan/arm-sdk](https://github.com/devuan/arm-sdk)** criado para produzir uma
+versão **mobile touch screen do Devuan**, sem systemd, voltada ao
+**Motorola Moto G9 Power (XT2091-4, codinome `cebu`, Snapdragon 662 / SM6115 "bengal")**.
 
-## Requirements
+- Fork: <https://github.com/ypernicosis/devuan-mobile> (rede de forks de `devuan/arm-sdk`)
+- Base: **Devuan 6 Excalibur** (`arm64`, `sysvinit-core`, sem `systemd`)
+- Interface: **Phosh 0.46** (`phoc`, `phosh`, `phosh-osk-stub`, `squeekboard`, `phrog`) + apps GNOME adaptativos
+- Overlay do aparelho: `extra/motorola-cebu/` (sessão, init.d, phoc.ini 720×1640, polkit, fontes, motd)
+- Board arm-sdk: `boards/motorola-cebu.sh` (experimental; compilação de kernel/boot ainda não testada em boot real)
+- Toolchain nova e reproduzível: `mobile/` (Docker `linux/arm64` + `debootstrap` + overlay + empacotamento)
+- Teste no aparelho **sem flash e sem apagar dados**: `mobile/scripts/chroot-*.sh` (chroot via `adb`)
 
-arm-sdk is designed to be used interactively from a terminal, as well as
-from shell scripts. It requires the following packages to be installed, as well
-as [libdevuansdk dependencies](https://github.com/parazyd/libdevuansdk/blob/master/README.md#requirements):
+> **Status honesto (27/12/2026):** o *userspace* mobile (rootfs Devuan Excalibur + Phosh)
+> está construído e **rodando dentro do Moto G9 Power** via chroot não destrutivo — veja
+> [docs/evidence/phone-chroot-phosh-headless.png](docs/evidence/phone-chroot-phosh-headless.png).
+> O **boot completo como sistema operacional do aparelho** ainda depende do port do kernel
+> mainline para a **variante de painel/touch do seu aparelho** (FocalTech FT8006S + `fts_ts`),
+> que difere da variante Tianma já suportada upstream. Nada foi gravado nas partições do
+> telefone. Detalhes em [docs/STATUS.md](docs/STATUS.md) e [docs/INSTALL.md](docs/INSTALL.md).
 
+## O que já funciona (verificado)
 
-### Devuan
+| Item | Estado | Evidência |
+|---|---|---|
+| Rootfs Devuan Excalibur 6 arm64 sem systemd | ✅ construído por script | `mobile/build.sh`, `build/SHA256SUMS`, `mobile/packages/rootfs.manifest` |
+| Phosh 0.46 (Phoc + Phosh + OSK + gsd) | ✅ roda no aparelho (chroot, headless/pixman) | `docs/evidence/phone-chroot-phosh-headless.png` (720×1640) |
+| Sessão própria sem `gnome-session`/systemd | ✅ `devuan-mobile-session` + `init.d/devuan-mobile-phosh` | `extra/motorola-cebu/usr/local/bin/devuan-mobile-session` |
+| Touchscreen `fts_ts` reconhecido | ✅ (ver relatório de testes) | `docs/evidence/touch-test.log` |
+| DRM/DSI no kernel Android 4.19 | ⚠️ limitação | `msm_drm` não suporta *dumb buffers* → Phoc/Weston diretos falham; SurfaceFlinger detém o DRM master |
+| Boot/flash como SO principal | ⏳ pendente | falta driver mainline do painel DSBJ FocalTech FT8006S + touch `fts_ts`; `boards/motorola-cebu.sh` é experimental (DTB upstream só cobre Tianma) |
 
-```
-curl git wget qemu-user-static build-essential rsync gcc-arm-none-eabi gcc-multilib lib32z1 u-boot-tools device-tree-compiler lzop dosfstools vboot-utils vboot-kernel-utils libftdi-dev libfdt-dev swig libpython-dev bc bison flex libssl-dev
-```
+Matriz completa: [docs/STATUS.md](docs/STATUS.md).
 
-### Gentoo
-```
-net-misc/curl net-misc/wget sys-boot/vboot-utils app-emulation/qemu(static-user) net-misc/rsync sys-libs/zlib dev-embedded/u-boot-tools sys-apps/dtc app-arch/lzop sys-fs/dosfstools sys-devel/flex sys-devel/bison
-```
+## Construir
 
-`sudo` permissions are required for the user that is running the build.
+Requisitos no host: Docker (com suporte a `linux/arm64`; em Mac Apple Silicon é nativo), `bash`, `adb` (só para os scripts de aparelho).
 
-
-## Quick start
-
-Edit the `config` file to match your crosscompile toolchains.  Then run
-zsh. In case you have conflicting extensions on your zsh configuration,
-safest way would be to run a vanilla one, using:
-
-```
-; zsh -f
-```
-
-then step inside the sdk, "source" it:
-
-```
-; cd arm-sdk && source sdk
-```
-
-Now is the time you choose the device and OS you want to build the image for.
-
-### Currently supported distros
-
-* `devuan`
-
-### Currently supported boards
-
-* `beagleboneblack` - BeagleBone Black
-* `chromeacer` - Acer ARM Chromebook
-* `chromeveyron` - Veyron ARM Chromebook (RK3288)
-* `n900` - Nokia N900
-* `n950` - Nokia N950
-* `n9` - Nokia N9
-* `droid` - Motorola Droid 4
-* `bionic` - Motorola Droid Bionic
-* `odroidxu` - ODROID-XU
-* `odroidxu4` - ODROID-XU4
-* `ouya` - OUYA gaming console
-* `raspi1` - Raspberry Pi 1 and 0 (armel)
-* `raspi2` - Raspberry Pi 2 and 3
-* `raspi3` - Raspberry Pi 3 (64bit)
-* `raspi4` - Raspberry Pi 4 (64bit)
-* `rock64` - Rock64 (64bit) (EXPERIMENTAL)
-* `pinephone-dontbeevil` - Pinephone Dontbeevil devkit
-* `pinephone` - Pine64 Pinephone
-* `pinetab` - Pine64 Pinetab
-* `sunxi` - Allwinner-based boards
-* `turbox-twister` - TurboX Twister tablet
-
-```
-; load devuan sunxi
+```bash
+./mobile/build.sh            # imagem builder + rootfs (.tar.zst e .tar.gz) em build/
+# ou:
+SKIP_GZ=1 ./mobile/build.sh rootfs   # apenas .tar.zst (mais rápido)
 ```
 
-Once initialized, you can run the helper command:
+O build roda dentro de um volume Docker (`devuan-mobile-build`) porque o `debootstrap`/`dpkg`
+não funciona em bind mount do macOS (virtiofs); o repositório é montado somente-leitura em
+`/repo` e os artefatos são copiados para `build/` com `docker cp`.
+
+Saídas em `build/`:
+
+- `devuan-mobile-cebu-rootfs.tar.zst` / `.tar.gz` — rootfs completo (Devuan Mobile, perfil cebu)
+- `devuan-mobile-cebu-packages.txt` — manifesto exato de pacotes (`dpkg-query`); também copiado
+  para `mobile/packages/rootfs.manifest`
+- `devuan-mobile-cebu-checks.txt` — conferência de init/systemd/versões-chave
+- `SHA256SUMS`
+
+## Rodar no Moto G9 Power sem flash (chroot não destrutivo)
+
+Requer `adb` autorizado e `adb root` funcional (LineageOS 23 `userdebug`). Tudo é instalado em
+`/data/local/tmp/devuan`; **nenhuma partição do Android é alterada**. O SELinux fica em
+`permissive` apenas durante os comandos do chroot (restaurado para `enforcing` ao final).
+
+```bash
+# 1) Envia o rootfs e extrai no aparelho (usa .tar.gz com o tar nativo do Android; .tar.zst via Termux)
+./mobile/scripts/chroot-install.sh
+
+# 2) Entra no Devuan Mobile (shell interativo)
+./mobile/scripts/chroot-enter.sh
+#    ou execute um comando direto:
+./mobile/scripts/chroot-enter.sh 'cat /etc/devuan-mobile-release; devuan-mobile-info'
+
+# 3) Teste de fumaça da UI móvel: inicia Phosh headless no aparelho e captura a tela (grim)
+./mobile/scripts/chroot-run-phosh-headless.sh
+#    -> build/phone-phosh-headless.png (720x1640)
+
+# 3b) Teste do touchscreen fts_ts (getevent + evtest no chroot + libinput debug-events)
+./mobile/scripts/phone-touch-test.sh
+#    -> docs/evidence/touch-test.log (toque sintético via sendevent em /dev/input/event2)
+
+# 4) Remover o protótipo do aparelho (opcional; desmonta e apaga só /data/local/tmp)
+./mobile/scripts/chroot-remove.sh
+```
+
+## Estrutura do repositório
 
 ```
-; build_image_dist
+boards/motorola-cebu.sh        # board arm-sdk (kernel mainline experimental + boot.img v2 cebu)
+extra/motorola-cebu/           # overlay do rootfs (sessão, init.d, phoc.ini, polkit, motd…)
+mobile/
+  build.sh                     # build reproduzível via Docker arm64
+  docker/builder.Dockerfile    # ambiente de build (debootstrap + keyring oficial Devuan)
+  docker/devuan-archive-keyring.gpg
+  packages/mobile.list         # Phosh 0.46 + apps touch + ferramentas
+  packages/cebu.list           # firmware qcom/misc para SM6115
+  packages/rootfs.manifest     # manifesto de versões exatas (gerado no build)
+  scripts/build-rootfs.sh      # debootstrap + apt + overlay + empacotamento
+  scripts/lib-phone.sh         # funções adb/chroot
+  scripts/chroot-install.sh    # instala o rootfs em /data/local/tmp/devuan
+  scripts/chroot-enter.sh      # shell/comando no chroot do aparelho
+  scripts/chroot-run-phosh-headless.sh  # inicia Phosh e captura screenshot no aparelho
+  scripts/chroot-remove.sh     # remove o protótipo de /data/local/tmp
+  scripts/phone-touch-test.sh  # valida o touchscreen fts_ts com evdev/libinput
+  scripts/bootimg-info.py      # lê cabeçalho de boot.img Android (v0..v2)
+docs/
+  STATUS.md                    # matriz de suporte e limitações
+  INSTALL.md                   # instalação, teste e (futuro) flash/rollback
+  RESEARCH.md                  # fontes upstream (Val Packett/LKML, Nura, LineageOS, Movuan…)
+  CREDITS.md                   # linhagem, autores e referências
+  evidence/                    # screenshot e logs coletados no aparelho (Phosh + touch fts_ts)
+sdk, config, lib/, boards/, extra/  # base upstream do devuan/arm-sdk (GPL-3.0)
+README.arm-sdk.md              # README original do arm-sdk
 ```
 
-The image will automatically be build for you. Once finished, you will be
-able to find it in the `dist/` directory in arm-sdk's root.
+## Credenciais padrão do rootfs
 
-For more info, see the `doc/` directory.
+- `root` / `toor`
+- `devuan` / `devuan` (grupos: `sudo`, `video`, `render`, `input`, `audio`, `netdev`, `plugdev`, `bluetooth`, `dialout`)
+
+Troque com `passwd` antes de qualquer uso em rede.
+
+## Linhagem e créditos
+
+Este repositório é um fork de [`devuan/arm-sdk`](https://github.com/devuan/arm-sdk)
+(Ivan J. / parazyd, GPL-3.0). O rootfs usa os repositórios oficiais do
+[Devuan Excalibur 6.0](https://www.devuan.org). A UI móvel usa
+[Phosh](https://phosh.mobi/) / Phoc / Squeekboard / phosh-osk-stub / Phrog.
+Aportes mainline do Moto G9 Power: Val Packett (`valpackett/linux-qclaptops`, série LKML
+`[PATCH 0/6] arm64: dts: qcom: Add Moto G9 Play (guamp) / Power (cebu)`). Mais referências em
+[docs/RESEARCH.md](docs/RESEARCH.md) e a lista completa de créditos em
+[docs/CREDITS.md](docs/CREDITS.md).
+
+## Licença
+
+GPL-3.0, herdada do `devuan/arm-sdk` (veja `LICENSE`).

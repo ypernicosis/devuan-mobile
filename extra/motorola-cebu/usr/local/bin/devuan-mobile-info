@@ -1,0 +1,27 @@
+#!/bin/sh
+# Devuan Mobile - resumo do sistema e do dispositivo (motorola-cebu)
+echo "== Devuan Mobile =="
+cat /etc/devuan-mobile-release 2>/dev/null || true
+echo
+echo "== Base Devuan =="
+cat /etc/devuan_version 2>/dev/null || true
+. /etc/os-release 2>/dev/null && echo "$PRETTY_NAME"
+echo
+echo "== Init / stack (sem systemd) =="
+if [ -d /run/systemd/system ]; then echo "systemd: ATIVO (inesperado)"; else echo "systemd: ausente"; fi
+for b in /sbin/init /lib/sysvinit/init /usr/sbin/seatd /usr/sbin/udevd /usr/libexec/elogind; do
+    [ -e "$b" ] && printf '  %-28s %s\n' "$b" "$(readlink -f "$b" 2>/dev/null || echo "$b")"
+done
+echo
+echo "== Sessão móvel =="
+for p in phosh phoc phrog squeekboard phosh-osk-stub; do
+    v=$(dpkg-query -W -f='${Version}' "$p" 2>/dev/null) && echo "  $p $v"
+done
+echo
+echo "== Dispositivo =="
+[ -r /proc/device-tree/model ] && echo "  device-tree: $(tr -d '\0' < /proc/device-tree/model)"
+[ -r /sys/class/drm/card0-DSI-1/status ] && echo "  painel DSI-1: $(cat /sys/class/drm/card0-DSI-1/status) ($(cat /sys/class/drm/card0-DSI-1/modes 2>/dev/null | head -1))"
+for d in /sys/class/input/input*/name; do
+    [ -r "$d" ] && printf '  input: %s\n' "$(cat "$d")"
+done
+uname -srm

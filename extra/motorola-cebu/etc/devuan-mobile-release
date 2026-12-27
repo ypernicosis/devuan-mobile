@@ -1,0 +1,11 @@
+NAME="Devuan Mobile"
+ID=devuan-mobile
+ID_LIKE=devuan
+VERSION="6.0 (Excalibur)"
+VERSION_CODENAME=excalibur
+VERSION_ID=6
+PRETTY_NAME="Devuan Mobile 6.0 (Excalibur)"
+HOME_URL="https://github.com/ypernicosis/devuan-mobile"
+PROFILE=motorola-cebu
+DEVICE="Motorola Moto G9 Power (XT2091-4, SM6115 bengal)"
+UI=Phosh
