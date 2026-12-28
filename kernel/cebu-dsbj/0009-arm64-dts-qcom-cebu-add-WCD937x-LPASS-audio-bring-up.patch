@@ -1,4 +1,4 @@
-From d2ee7556de10792bca72a1892836366550fd3d5b Mon Sep 17 00:00:00 2001
+From 3f1ab57a0b7f80d9f6d60bd8d165b3a6ee5ec715 Mon Sep 17 00:00:00 2001
 From: Devuan Mobile Builder <builder@devuan-mobile.invalid>
 Date: Mon, 28 Dec 2026 15:47:37 +0000
 Subject: [PATCH] arm64: dts: qcom: cebu: add WCD937x/LPASS audio bring-up
@@ -13,12 +13,12 @@ supplies. Add a sound card using the sm8250 machine driver
 VoiceMMode1 links. The AW882xx speaker amp on I2C1 remains for a
 later patch; earpiece/headset/mic go through the WCD937x.
 ---
- .../boot/dts/qcom/sm6115-motorola-cebu.dtsi   | 348 ++++++++++++++++++
+ .../boot/dts/qcom/sm6115-motorola-cebu.dtsi   | 357 ++++++++++++++++++
  arch/arm64/boot/dts/qcom/sm6115.dtsi          |   2 +-
- 2 files changed, 349 insertions(+), 1 deletion(-)
+ 2 files changed, 358 insertions(+), 1 deletion(-)
 
 diff --git a/arch/arm64/boot/dts/qcom/sm6115-motorola-cebu.dtsi b/arch/arm64/boot/dts/qcom/sm6115-motorola-cebu.dtsi
-index 5163a8c96..4b90100e0 100644
+index 5163a8c96..3b540f32b 100644
 --- a/arch/arm64/boot/dts/qcom/sm6115-motorola-cebu.dtsi
 +++ b/arch/arm64/boot/dts/qcom/sm6115-motorola-cebu.dtsi
 @@ -1,3 +1,4 @@
@@ -26,7 +26,7 @@ index 5163a8c96..4b90100e0 100644
  // SPDX-License-Identifier: (GPL-2.0+ OR BSD-3-Clause)
  /*
   * Copyright (c) 2026, Val Packett <val@packett.cool>
-@@ -183,3 +184,350 @@ &uart3 {
+@@ -183,3 +184,359 @@ &uart3 {
  &bluetooth {
  	compatible = "qcom,wcn3950-bt";
  };
@@ -38,6 +38,9 @@ index 5163a8c96..4b90100e0 100644
 +
 +			pinctrl-names = "default";
 +			pinctrl-0 = <&lpass_rx_swr_active>;
++			assigned-clocks = <&q6afecc LPASS_CLK_ID_RX_CORE_MCLK LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
++					  <&q6afecc LPASS_CLK_ID_RX_CORE_NPL_MCLK LPASS_CLK_ATTRIBUTE_COUPLE_NO>;
++			assigned-clock-rates = <22579200>, <22579200>;
 +
 +			clocks = <&q6afecc LPASS_CLK_ID_RX_CORE_MCLK LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
 +				 <&q6afecc LPASS_CLK_ID_RX_CORE_NPL_MCLK LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
@@ -88,6 +91,9 @@ index 5163a8c96..4b90100e0 100644
 +
 +			pinctrl-names = "default";
 +			pinctrl-0 = <&lpass_tx_swr_active>;
++			assigned-clocks = <&q6afecc LPASS_CLK_ID_TX_CORE_MCLK LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
++					  <&q6afecc LPASS_CLK_ID_TX_CORE_NPL_MCLK LPASS_CLK_ATTRIBUTE_COUPLE_NO>;
++			assigned-clock-rates = <19200000>, <19200000>;
 +
 +			clocks = <&q6afecc LPASS_CLK_ID_TX_CORE_MCLK LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
 +				 <&q6afecc LPASS_CLK_ID_TX_CORE_NPL_MCLK LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
@@ -111,6 +117,9 @@ index 5163a8c96..4b90100e0 100644
 +		vamacro: codec@a730000 {
 +			compatible = "qcom,sm6115-lpass-va-macro";
 +			reg = <0x0 0x0a730000 0x0 0x1000>;
++			assigned-clocks = <&q6afecc LPASS_CLK_ID_TX_CORE_MCLK LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
++					  <&q6afecc LPASS_CLK_ID_TX_CORE_NPL_MCLK LPASS_CLK_ATTRIBUTE_COUPLE_NO>;
++			assigned-clock-rates = <19200000>, <19200000>;
 +
 +			clocks = <&q6afecc LPASS_CLK_ID_TX_CORE_MCLK LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
 +				 <&q6afecc LPASS_HW_DCODEC_VOTE LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
@@ -121,7 +130,7 @@ index 5163a8c96..4b90100e0 100644
 +			#clock-cells = <0>;
 +			clock-output-names = "fsgen";
 +			#sound-dai-cells = <1>;
-+			qcom,dmic-sample-rate = <4800000>;
++			qcom,dmic-sample-rate = <600000>;
 +		};
 +
 +		swr0: soundwire@a740000 {

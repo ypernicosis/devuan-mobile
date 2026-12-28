@@ -66,13 +66,34 @@ commit do ROCKNIX "build SM8250 audio as modules to fix silent boot" e no patch 
   Motorola dubai, mas com firmware ACF próprio). Sem ele, o alto-falante não toca;
   fone/ouvido/mic passam pelo WCD937x.
 
+## Atualizações de 28/12 (tarde, via SSH Wi-Fi)
+
+- `assigned-clocks`/`assigned-clock-rates` adicionados aos macros (RX 22.5792 MHz,
+  TX/VA 19.2 MHz) e `qcom,dmic-sample-rate = <600000>` no `vamacro` (valor do downstream
+  do cebu; o `txmacro` não lê essa propriedade). Com isso a placa sobe já no probe
+  (~7–10 s) ou no re-probe do script (~15 s), sem o "AFE failed to vote" bloquear.
+- Testado `swr0@a740000` com `clocks = <&txmacro>` (como no `agatti.dtsi` upstream):
+  o resume falha com `swrm_wait_for_frame_gen_enabled: link status not disconnected` /
+  `link failed to connect`. O clock correto para o barramento VA é o `fsgen` do
+  `vamacro` (`clocks = <&vamacro>`): o frame generator liga.
+- Mesmo com `vamacro`, abrir `hw:0,0` falha no resume do codec com
+  `swrm_wait_for_wr_fifo_avail err write overflow` em `a740000` (sem "bus clash" no
+  boot atual) → `ASoC error (-61)` em `wcd937x_codec`. O `wcd937x` usa o escravo TX
+  (`swr0`) como regmap (CSR), então o barramento VA precisa drenar o FIFO de comandos
+  para qualquer reprodução/captura funcionar.
+- Pistas: ROCKNIX/`aupad` (SM6225, mesmo bloco LPASS) usa `swr1` TX "under the VA macro",
+  `assigned-clock-rates` iguais e observa que o voto `LPASS_HW_DCODEC_VOTE` é o único
+  aceito; o `wcd937x-sdw.c` tem bug de overflow do `tx-channel-mapping` (12 valores em
+  tabela de 11) corrigido com `min_t` no nosso tree. Verificar `wr_fifo_depth` lido de
+  `SWRM_COMP_PARAMS` no master VA (se 0, o loop acusa overflow imediatamente), a ordem
+  de resume `vamacro`/`swr0` e o reset `lpasscc 0`. Debugfs soundwire já disponível em
+  `/sys/kernel/debug/soundwire/` (montar debugfs).
+
 ## Próximos passos
 
-1. Investigar o write overflow do SoundWire VA (`a740000`): conferir se o clock
-   `vamacro`/`txmacro` e o reset `lpasscc 0` estão corretos, a configuração de portas
-   (din/dout ports, mapping) e o pinctrl/bias do SWR TX; testar `txmacro` como clock do
-   barramento ou modelo de SWR mestre do VA (no downstream o `va_swr_master` fica dentro
-   do `va-macro@a730000`), e comparar com o que o ROCKNIX/Nova-Deck usam no SM8250.
+1. Investigar o write overflow do SoundWire VA (`a740000`): conferir `wr_fifo_depth`,
+   a ordem de runtime resume (`vamacro` → `swr0`), o reset `lpasscc 0` e a configuração
+   de portas; comparar com o que o ROCKNIX/Nova-Deck usam no SM8250/SM6225.
 2. Com o codec respondendo, testar tom em `hw:0,0` com os switches do mixer
    (`RX_CODEC_DMA_RX_0 Audio Mixer MultiMedia1`, `RX_RX0 Digital Volume`,
    `EAR_RDAC Switch`/`EAR_PA Volume` ou `HPHL/HPHR` + `*_RDAC Switch`).
