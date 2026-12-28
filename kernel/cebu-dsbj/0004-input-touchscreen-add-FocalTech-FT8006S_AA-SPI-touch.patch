@@ -1,4 +1,4 @@
-From bd9fa9f499ae2c9fd57b78532964ebb6c909ebff Mon Sep 17 00:00:00 2001
+From 472620f5a09c9e413e2b87f3612f2ec333dab888 Mon Sep 17 00:00:00 2001
 From: omena <302196671+ypernicosis@users.noreply.github.com>
 Date: Sun, 27 Dec 2026 18:50:44 +0000
 Subject: [PATCH 4/4] input: touchscreen: add FocalTech FT8006S_AA SPI
@@ -16,8 +16,8 @@ Signed-off-by: omena <302196671+ypernicosis@users.noreply.github.com>
  MAINTAINERS                                   |   2 +
  drivers/input/touchscreen/Kconfig             |  14 +
  drivers/input/touchscreen/Makefile            |   1 +
- .../input/touchscreen/focaltech-ft8006s-ts.c  | 815 ++++++++++++++++++
- 5 files changed, 907 insertions(+)
+ .../input/touchscreen/focaltech-ft8006s-ts.c  | 808 ++++++++++++++++++
+ 5 files changed, 900 insertions(+)
  create mode 100644 Documentation/devicetree/bindings/input/touchscreen/focaltech,ft8006s-ts.yaml
  create mode 100644 drivers/input/touchscreen/focaltech-ft8006s-ts.c
 
@@ -156,10 +156,10 @@ index 13ccce18e..e0dd173d8 100644
  obj-$(CONFIG_TOUCHSCREEN_NOVATEK_NVT_TS_SPI)	+= novatek-nvt-ts-spi.o
 diff --git a/drivers/input/touchscreen/focaltech-ft8006s-ts.c b/drivers/input/touchscreen/focaltech-ft8006s-ts.c
 new file mode 100644
-index 000000000..32a5586dc
+index 000000000..f3597f0f7
 --- /dev/null
 +++ b/drivers/input/touchscreen/focaltech-ft8006s-ts.c
-@@ -0,0 +1,815 @@
+@@ -0,0 +1,808 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * FocalTech FT8006S_AA ("0flash") SPI touchscreen driver.
@@ -250,7 +250,7 @@ index 000000000..32a5586dc
 +	struct spi_device *spi;
 +	struct input_dev *input;
 +	struct gpio_desc *reset_gpio;
-+	struct regulator_bulk_data supplies[2];
++	struct regulator_bulk_data *supplies;
 +	struct mutex bus_lock;	/* serialises register/SPI accesses */
 +	u8 *tx_buf;
 +	u8 *rx_buf;
@@ -479,13 +479,6 @@ index 000000000..32a5586dc
 +out:
 +	mutex_unlock(&ts->bus_lock);
 +	return ret;
-+}
-+
-+static int fts_write_reg(struct fts_ts *ts, u8 addr, u8 value)
-+{
-+	u8 buf[2] = { addr, value };
-+
-+	return fts_write(ts, buf, 2);
 +}
 +
 +static int fts_read_reg(struct fts_ts *ts, u8 addr, u8 *value)

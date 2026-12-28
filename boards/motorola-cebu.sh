@@ -106,7 +106,7 @@ build_kernel_arm64() {
 		fi
 
 		make $MAKEOPTS ARCH=arm64 CROSS_COMPILE=$compiler \
-			Image.gz modules qcom/sm6115-motorola-cebu-dsbj.dtb || { zerr; return 1; }
+			Image Image.gz modules qcom/sm6115-motorola-cebu-dsbj.dtb || { zerr; return 1; }
 
 		sudo -E PATH="$PATH" make $MAKEOPTS ARCH=arm64 CROSS_COMPILE=$compiler \
 			INSTALL_MOD_PATH="$strapdir" modules_install || { zerr; return 1; }
@@ -133,7 +133,7 @@ postbuild() {
 		# ATENÇÃO: o DTB/driver de painel são da variante DSBJ FT8006S; o
 		# driver de touch é experimental (ver kernel/cebu-dsbj/README.md).
 		python3 "$R/mobile/scripts/mkbootimg-v2.py" \
-			--kernel arch/arm64/boot/Image.gz \
+			--kernel arch/arm64/boot/Image \
 			--ramdisk "$R/dist/initramfs.cpio.gz" \
 			--dtb arch/arm64/boot/dts/qcom/sm6115-motorola-cebu-dsbj.dtb \
 			--base 0x00000000 \

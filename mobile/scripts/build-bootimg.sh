@@ -13,7 +13,12 @@ OUT="$ROOT/build/devuan-mobile-cebu-boot.img"
 INITRAMFS="$ROOT/build/devuan-mobile-cebu-initramfs.cpio.gz"
 DTB="$K/sm6115-motorola-cebu-dsbj.dtb"
 
-[ -f "$K/Image.gz" ] || { echo "ERRO: $K/Image.gz ausente; rode mobile/scripts/build-kernel.sh" >&2; exit 1; }
+# O bootloader do Moto G9 Power usa kernel arm64 SEM compressão no boot.img
+# (o boot_b stock tem "ARMd" em 0x38, 31,7 MB, não gzip). Por isso empacotamos
+# build/kernel/Image (não Image.gz).
+KERNEL="$K/Image"
+[ -f "$KERNEL" ] || KERNEL="$K/Image.gz"
+[ -f "$KERNEL" ] || { echo "ERRO: $K/Image ausente; rode mobile/scripts/build-kernel.sh" >&2; exit 1; }
 [ -f "$DTB" ] || { echo "ERRO: $DTB ausente; rode mobile/scripts/build-kernel.sh" >&2; exit 1; }
 [ -f "$INITRAMFS" ] || "$HERE/build-initramfs.sh"
 
@@ -23,7 +28,7 @@ DTB="$K/sm6115-motorola-cebu-dsbj.dtb"
 CMDLINE="console=ttyMSM0,115200n8 earlycon=msm_geni_serial,0x4a90000 console=tty0 loglevel=7 rootwait rw audit=0"
 
 python3 "$HERE/mkbootimg-v2.py" \
-    --kernel "$K/Image.gz" \
+    --kernel "$KERNEL" \
     --ramdisk "$INITRAMFS" \
     --dtb "$DTB" \
     --cmdline "$CMDLINE" \

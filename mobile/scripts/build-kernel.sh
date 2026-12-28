@@ -72,12 +72,13 @@ grep -q "^CONFIG_DRM_PANEL_FOCALTECH_FT8006S=y" .config || { echo "ERRO: painel 
 echo "==> Compilando Image.gz + sm6115-motorola-cebu-dsbj.dtb (-j$JOBS)"
 make -j"$JOBS" Image.gz qcom/sm6115-motorola-cebu-dsbj.dtb
 
+cp arch/arm64/boot/Image /out/Image
 cp arch/arm64/boot/Image.gz /out/Image.gz
 cp arch/arm64/boot/dts/qcom/sm6115-motorola-cebu-dsbj.dtb /out/
 cp .config /out/kernel.config
 cp System.map /out/System.map
 echo "==> Concluído"
-ls -l /out/Image.gz /out/sm6115-motorola-cebu-dsbj.dtb
+ls -l /out/Image /out/Image.gz /out/sm6115-motorola-cebu-dsbj.dtb
 ' >/dev/null
 
 docker start -a "$CONTAINER"

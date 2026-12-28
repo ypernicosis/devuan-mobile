@@ -1,4 +1,4 @@
-From b92180a03881a9837337428d59ecf4725bd744d7 Mon Sep 17 00:00:00 2001
+From 593ee4ae07142f23ba55ecc552418056617346fc Mon Sep 17 00:00:00 2001
 From: omena <302196671+ypernicosis@users.noreply.github.com>
 Date: Sun, 27 Dec 2026 18:35:19 +0000
 Subject: [PATCH 3/4] arm64: dts: qcom: Add Moto G9 Power (DSBJ FT8006S)

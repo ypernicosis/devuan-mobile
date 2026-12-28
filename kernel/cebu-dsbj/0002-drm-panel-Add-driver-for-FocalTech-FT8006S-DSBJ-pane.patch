@@ -1,4 +1,4 @@
-From be2a33f865c03af767ee50ef0f0076187a8b8434 Mon Sep 17 00:00:00 2001
+From f1e4ae712203806da96bcf75e593a514130c37c1 Mon Sep 17 00:00:00 2001
 From: omena <302196671+ypernicosis@users.noreply.github.com>
 Date: Sun, 27 Dec 2026 18:35:19 +0000
 Subject: [PATCH 2/4] drm/panel: Add driver for FocalTech FT8006S (DSBJ) panel

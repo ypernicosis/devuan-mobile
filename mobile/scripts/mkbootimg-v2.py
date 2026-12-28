@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Empacota um boot.img Android com cabeçalho v2 (AOSP bootimg.h) para o Moto G9 Power.
+"""Empacota um boot.img Android com cabeçalho v1 ou v2 (AOSP bootimg.h) para o Moto G9 Power.
 
 Layout do cabeçalho v2 (packed, little-endian, 1660 bytes, página de 4096):
   0    magic[8] "ANDROID!"
@@ -35,7 +35,8 @@ def pad(data: bytes, page: int = PAGE) -> bytes:
 
 def encode_os_version(version: str, patch_level: str) -> int:
     major, minor, patch = (int(x) for x in version.split("."))
-    year, month = (int(x) for x in patch_level.split("-"))
+    parts = [int(x) for x in patch_level.split("-")]
+    year, month = parts[0], parts[1]
     return ((major & 0x7F) << 25) | ((minor & 0x7F) << 18) | ((patch & 0x7F) << 11) | \
            (((year - 2000) & 0x7FF) << 4) | (month & 0xF)
 
@@ -61,8 +62,8 @@ def main() -> int:
     ap.add_argument("-o", "--output", required=True)
     args = ap.parse_args()
 
-    if args.header_version != 2:
-        sys.exit("apenas header_version 2 é suportado")
+    if args.header_version not in (1, 2):
+        sys.exit("apenas header_version 1 ou 2 são suportados")
     page = args.pagesize
 
     kernel = open(args.kernel, "rb").read()
@@ -84,7 +85,7 @@ def main() -> int:
     extra_cmdline_buf = b"\0" * 1024
     name_buf = name.ljust(16, b"\0")
 
-    header_size = 1660
+    header_size = 1660 if args.header_version == 2 else 1648
     hdr = bytearray()
     hdr += b"ANDROID!"
     hdr += struct.pack("<10I",
@@ -92,15 +93,15 @@ def main() -> int:
                        len(ramdisk), args.base + args.ramdisk_offset,
                        len(second), args.base + args.second_offset,
                        args.base + args.tags_offset, page,
-                       2, os_version)
+                       args.header_version, os_version)
     hdr += name_buf
     hdr += cmdline_buf
     hdr += struct.pack("<8I", *boot_id)
     hdr += extra_cmdline_buf
-    # recovery_dtbo_size=0, recovery_dtbo_offset=0, header_size=1660
+    # recovery_dtbo_size=0, recovery_dtbo_offset=0, header_size
     hdr += struct.pack("<IQI", 0, 0, header_size)
-    # dtb_size, dtb_addr (base + dtb_offset)
-    hdr += struct.pack("<IQ", len(dtb), args.base + args.dtb_offset)
+    if args.header_version == 2:
+        hdr += struct.pack("<IQ", len(dtb), args.base + args.dtb_offset)
     assert len(hdr) == header_size, (len(hdr), header_size)
 
     out = bytearray()
@@ -109,16 +110,17 @@ def main() -> int:
     out += pad(ramdisk, page)
     if second:
         out += pad(second, page)
-    if dtb:
+    if args.header_version == 2 and dtb:
         out += pad(dtb, page)
 
     with open(args.output, "wb") as f:
         f.write(out)
 
-    print(f"boot.img v2 gerado: {args.output} ({len(out)} bytes, {len(out)/1024/1024:.2f} MiB)")
+    print(f"boot.img v{args.header_version} gerado: {args.output} ({len(out)} bytes, {len(out)/1024/1024:.2f} MiB)")
     print(f"  kernel {len(kernel)} bytes @ 0x{args.base + args.kernel_offset:08x}")
     print(f"  ramdisk {len(ramdisk)} bytes @ 0x{args.base + args.ramdisk_offset:08x}")
-    print(f"  dtb {len(dtb)} bytes @ 0x{args.base + args.dtb_offset:08x}")
+    if args.header_version == 2:
+        print(f"  dtb {len(dtb)} bytes @ 0x{args.base + args.dtb_offset:08x}")
     print(f"  page_size {page}, os_version 0x{os_version:08x} ({args.os_version}, patch {args.os_patch_level})")
     return 0
 

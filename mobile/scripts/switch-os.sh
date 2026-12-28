@@ -34,7 +34,7 @@ MIN_BATTERY="${MIN_BATTERY:-30}"
 fb() { "${FB_CMD[@]}" "$@"; }
 
 battery_level() {
-    phone shell 'dumpsys battery | awk "/level:/{print \$2}"' 2>/dev/null | tr -d '\r\n'
+    phone shell 'dumpsys battery | awk "\$1==\"level:\"{print \$2}"' 2>/dev/null | tr -d '\r\n'
 }
 
 require_android() {
@@ -43,6 +43,10 @@ require_android() {
 
 check_battery() {
     local min="$1" lvl
+    if ! phone get-state >/dev/null 2>&1; then
+        echo "==> Bateria: não verificável (aparelho fora do adb; assumindo carga suficiente)"
+        return 0
+    fi
     lvl="$(battery_level || echo 0)"
     echo "==> Bateria: ${lvl}% (mínimo para esta operação: ${min}%)"
     if [ "${lvl:-0}" -lt "$min" ]; then
@@ -85,6 +89,14 @@ reboot_to_bootloader() {
 reboot_from_fastboot() {
     echo "==> Reiniciando o aparelho (fastboot reboot)"
     fb reboot >/dev/null 2>&1 || true
+}
+
+ensure_fastboot() {
+    if in_fastboot; then
+        echo "==> Aparelho já está no fastboot"
+        return 0
+    fi
+    reboot_to_bootloader
 }
 
 backup_partition() {
@@ -149,7 +161,7 @@ cmd_test_boot() {
     check_battery 25
     local out
     echo "==> Teste NÃO destrutivo: fastboot boot $(basename "$BOOTIMG") (nada é gravado)"
-    reboot_to_bootloader
+    ensure_fastboot
     set +e
     out="$(fb boot "$BOOTIMG" 2>&1)"
     local rc=$?
@@ -173,7 +185,7 @@ cmd_flash_kernel() {
     slot="$(android_slot)"
     [ "$slot" = b ] || echo "AVISO: slot ativo é _${slot}; esta ferramenta grava em boot_b (slot _b)."
     backup_partition b
-    reboot_to_bootloader
+    ensure_fastboot
     echo "==> Gravando $(basename "$BOOTIMG") em boot_b"
     fb flash boot_b "$BOOTIMG" 2>&1 | tail -4
     echo "==> Kernel gravado em boot_b. Para voltar ao Android: '$0 rollback' (com o aparelho no bootloader)."
@@ -195,7 +207,7 @@ EOF
     [ -f "$BOOTIMG" ] || { echo "ERRO: $BOOTIMG ausente; rode mobile/scripts/build-bootimg.sh" >&2; exit 1; }
     check_battery 50
     backup_partition b
-    reboot_to_bootloader
+    ensure_fastboot
     echo "==> APAGANDO userdata e gravando $(basename "$ROOTFSIMG") (pode levar alguns minutos)"
     fb flash userdata "$ROOTFSIMG" 2>&1 | tail -4
     echo "==> Gravando kernel em boot_b"
