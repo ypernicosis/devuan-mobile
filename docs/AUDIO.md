@@ -1,104 +1,93 @@
-# Áudio do Moto G9 Power (cebu) — bring-up WCD937x/LPASS (28/12/2026)
+# Áudio do Moto G9 Power (cebu) — WCD937x/LPASS (28/12/2026)
 
-Estado: **placa de som registrada automaticamente no boot** (`card0 [Motorola Moto G9
-Power]: sm4250`, PCMs MultiMedia1..3 + VoiceMMode1, jack de headset detectado). Ainda
-**não sai som**: a reprodução falha no resume do codec WCD937x por erro de escrita no
-barramento SoundWire VA (`swrm_wait_for_wr_fifo_avail err write overflow`). Veja abaixo
-o que foi feito e o que falta.
+Estado: **reprodução e captura funcionando** pelo WCD937x/LPASS com UCM próprio
+(`sm4250`):
 
-## O que foi adicionado
+- **Reprodução** em `hw:0,0` (MultiMedia1 → WCD Playback/RX_CODEC_DMA_RX_0):
+  - **Earpiece (ouvido interno)**: `RX0 MUX = AIF1_PB` → `RX_RX0` → `INT0` →
+    `HPHL_OUT` → WCD937x `IN1_HPHL` → `RX1` → `RDAC3_MUX = RX1` → `EAR_RDAC` → `EAR`.
+  - **Headphones (fone)**: `RX0/RX1 MUX = AIF1_PB` → `INT0/INT1` → `HPHL_OUT/HPHR_OUT`
+    → `HPHL/HPHR` (switches do WCD937x).
+  - Testado com `aplay` (rc=0, eventos `DATA_WRITE_DONE` a cada 130 ms = período de
+    6240 frames @ 48 kHz) e `pw-play` via PipeWire/WirePlumber (rc=0; sink
+    "Built-in Audio Earpiece playback").
+- **Captura** em `hw:0,2` (MultiMedia3 ← WCD Capture/TX_CODEC_DMA_TX_3):
+  - **Mic interno**: WCD937x `AMIC2` → `ADC2` (`ADC2 MUX = INP2`) → `ADC2_OUTPUT`
+    → TX macro `TX SWR_INPUT4` → `TX SMIC MUX0 = SWR_MIC4` → `TX DEC0 MUX = SWR_MIC`
+    → `TX_AIF1_CAP Mixer DEC0`.
+  - **HeadsetMic / segundo mic**: `AMIC1` → `ADC1` → `TX SWR_INPUT0` →
+    `TX SMIC MUX0 = SWR_MIC0`.
+  - Testado com `arecord` (rc=0, RMS ~1000 em sinal ambiente) e `pw-record`
+    (RMS ~590); fonte padrão do WirePlumber "Built-in Audio Internal Microphone".
+- **UCM**: `extra/motorola-cebu/usr/share/alsa/ucm2/Qualcomm/sm4250/Moto-G9-Power.conf`
+  + `.../Moto-G9-Power/HiFi.conf` + symlinks em `conf.d/sm4250/` (card driver
+  `sm4250`, longname "Motorola Moto G9 Power"; o PipeWire achou com
+  `alsaucm -c hw:0 list _verbs` → HiFi / Earpiece / Headphones / Mic / HeadsetMic).
+- **PipeWire**: `devuan-mobile-session` agora inicia `pipewire`, `wireplumber` e
+  `pipewire-pulse` no `XDG_RUNTIME_DIR=/run/devuan-mobile`.
 
-- Patch de kernel `0009-arm64-dts-qcom-cebu-add-WCD937x-LPASS-audio-bring-up.patch`:
-  - label `apr: apr` em `sm6115.dtsi`;
-  - nós LPASS copiados de `agatti.dtsi` (que já usa os compatíveis `qcom,sm6115-lpass-*`):
-    `rxmacro@a600000`, `txmacro@a620000`, `vamacro@a730000`, `lpasscc@a7e0000`,
-    `lpass_audiocc@a6a9000`, `swr1@a610000` (RX) e `swr0@a740000` (VA TX);
-  - pinctrl `lpass_rx_swr_active`/`lpass_tx_swr_active` no `lpass_tlmm`
-    (gpio0-2 = TX SWR, gpio3-5 = RX SWR) aplicado em `rxmacro`/`txmacro`;
-  - `swr0` com `clocks = <&vamacro>` (o `fsgen` do VA macro habilita o SWR_CLK do VA;
-    com `<&txmacro>` o link falhava com "link failed to connect");
-  - serviços Q6Voice no APR (`q6mvm@9`, `q6cvs@a`, `q6cvp@b` + `q6voicedai`), como no
-    Motorola dubai (sm7325);
-  - codec `wcd9375` (compatíveis `qcom,wcd9375-codec`, `qcom,wcd9370-codec`) com reset
-    GPIO 92 (pinctrl active/sleep), supplies L9A (rxtx/px/io) e L14A (buck),
-    micbias 1/2/3/4 = 1.8/2.6/1.8/1.8 V, MBHC thresholds do downstream;
-  - slaves SoundWire `codec@0,4` (RX) em `swr1` e `codec@0,3` (TX) em `swr0`
-    (`sdw20217010a00`, mapas de porta/canal do WCD937x);
-  - nó `sound` compatible `qcom,qrb4210-rb2-sndcard` (driver `sm8250.c`, variante sm4250)
-    com links MultiMedia1..3, VoiceMMode1, WCD Playback (`RX_CODEC_DMA_RX_0`) e
-    WCD Capture (`TX_CODEC_DMA_TX_3`).
-- Configs embutidos (`boards/kernel-configs/cebu.fragment`): `SM_LPASSCC_6115=y`,
-  `SND_SOC_LPASS_{RX,TX,VA}_MACRO=y`, `SND_SOC_LPASS_MACRO_COMMON=y`,
-  `SND_SOC_QDSP6_Q6VOICE=y` (o resto do bloco de áudio já estava `=y`).
-- `extra/motorola-cebu/usr/local/bin/devuan-mobile-audio-probe.sh`, chamado em segundo
-  plano pelo `/etc/init.d/devuan-mobile-msm`: espera 8 s e força
-  `echo a730000.codec > /sys/bus/platform/drivers_probe` até a placa aparecer.
+Ainda **falta**:
+
+- **Alto-falante principal**: usa um amplificador smartpa **AW882xx em I2C1@0x34**
+  (reset gpio97, irq gpio112) alimentado pelo **MI2S primário** (SEC/PRIMARY MI2S
+  vindo do LPASS), sem driver mainline equivalente habilitado. Sem ele, só
+  ouvido/fone/mic funcionam.
+- **Áudio de chamada** (`VoiceMMode1` / Q6Voice): depende de SIM/ModemManager e de
+  rotas específicas de voz (o `callaudiod` já está instalado).
+- Registrar o UCM + PipeWire no rootfs final (`build-rootfs.sh` aplica o overlay
+  `extra/motorola-cebu`), e testar fone/headset físicos.
+
+## Patches de kernel envolvidos
+
+- `0009-arm64-dts-qcom-cebu-add-WCD937x-LPASS-audio-bring-up.patch`: nós LPASS RX/TX/VA,
+  `swr1` (RX) e `swr0` (VA_TX) com `qcom,clock-stop-not-supported;`, codec WCD937x,
+  slaves SoundWire e card `qcom,qrb4210-rb2-sndcard` (variante sm4250).
+- `0010-soundwire-qcom-reinit-link-on-resume-without-clock-stop.patch`: decide
+  suporte a clock stop no `runtime_suspend` (todos os slaves) e aceita
+  `qcom,clock-stop-not-supported` no nó do mestre; sem isso o link VA/TX não volta
+  do runtime suspend (`write overflow` no FIFO de comandos) e o resume do codec
+  falha com `ASoC error (-61)`.
+- `0011-soundwire-qcom-skip-ports-without-word-length.patch`: não programar portas
+  cujo `qcom,ports-word-length` é `0xff` (no swr0 os port params ficam com `num=0`
+  e disparavam WARN em `qcom_swrm_port_target` na captura).
+- `devuan-mobile-audio-probe.sh`: re-probe tardio do `a730000.codec` (corrida do
+  voto de clock do q6afe `0x100f4` nos primeiros segundos do ADSP; o `0009` já tem
+  `assigned-clocks` para RX 22.5792 MHz e TX/VA 19.2 MHz e `qcom,dmic-sample-rate =
+  600000` no `vamacro`).
 
 ## Por que o re-probe é necessário (corrida do voto de clock)
 
 O `va_macro` é sondado ~3 s depois do ADSP subir. Nesse momento o ADSP responde
-`cmd = 0x100f4 returned error = 0x16` ao voto de clock (`AFE_CMD_REMOTE_LPASS_CORE_HW_VOTE_REQUEST`
-do `q6afe`), o callback do `q6afe` não trata resposta de erro para esse comando, o waiter
-não é acordado e o probe falha com `-110` (`AFE failed to vote (4)`). Com o ADSP já
-assentado, forçar o re-probe de `a730000.codec` faz `va_macro`, `rx/tx_macro`, os dois
-SoundWire, o codec e o `sound` card subirem em cascata (é o mesmo workaround descrito no
-commit do ROCKNIX "build SM8250 audio as modules to fix silent boot" e no patch LKML
-"q6afe: fix clk vote response type mismatch"). Log esperado no boot:
+`cmd = 0x100f4 returned error = 0x16` ao voto de clock do `q6afe`; com o ADSP já
+assentado, forçar o re-probe de `a730000.codec` faz `va_macro`, `rx/tx_macro`, os
+dois SoundWire, o codec e o `sound` card subirem em cascata. Log esperado:
 `audio-probe: placa de som pronta (tentativa 1, uptime 20s)`.
 
-## Diagnóstico atual
+## Diagnóstico (resolvido nesta sessão)
 
-- `dmesg`: `wcd937x_codec audio-codec: bound sdw:2:0:0217:010a:00:4` e `...00:3`;
-  `input: Motorola Moto G9 Power Headset Jack as .../card0/input2`; card0 registrada.
-- Aviso inofensivo: `supply vdd-mic-bias not found, using dummy regulator` (o
-  downstream não define essa supply; o driver bulk-get recebe regulador dummy).
-- Avisos de portas: `din-ports (0)/(5) mismatch with controller (1)/(6)` no RX e
-  `din-ports (3) mismatch with controller (4)` no VA — o driver usa os valores do DT,
-  mas vale ajustar depois.
-- **Bloqueio atual**: ao abrir `hw:0,0` (`aplay`), o `wcd937x_codec` tenta o runtime
-  resume/regcache sync pelo slave TX (regmap do WCD937x fica no escravo TX) e o barramento
-  `a740000.soundwire` acusa `swrm_wait_for_wr_fifo_avail err write overflow` →
-  `ASoC error (-61)` em `snd_soc_pcm_component_pm_runtime_get()`. Também aparece
-  `qcom_swrm_irq_handler: SWR bus clsh detected` no probe do VA.
-- O amplificador de alto-falante do cebu é um **AW882xx smartpa em I2C1@0x34**
-  (reset gpio97, irq gpio112, MI2S primário; `awinic,aw882xx_smartpa` no downstream),
-  sem driver mainline equivalente habilitado (o mainline tem `aw88261`, usado no
-  Motorola dubai, mas com firmware ACF próprio). Sem ele, o alto-falante não toca;
-  fone/ouvido/mic passam pelo WCD937x.
-
-## Atualizações de 28/12 (tarde, via SSH Wi-Fi)
-
-- `assigned-clocks`/`assigned-clock-rates` adicionados aos macros (RX 22.5792 MHz,
-  TX/VA 19.2 MHz) e `qcom,dmic-sample-rate = <600000>` no `vamacro` (valor do downstream
-  do cebu; o `txmacro` não lê essa propriedade). Com isso a placa sobe já no probe
-  (~7–10 s) ou no re-probe do script (~15 s), sem o "AFE failed to vote" bloquear.
-- Testado `swr0@a740000` com `clocks = <&txmacro>` (como no `agatti.dtsi` upstream):
-  o resume falha com `swrm_wait_for_frame_gen_enabled: link status not disconnected` /
-  `link failed to connect`. O clock correto para o barramento VA é o `fsgen` do
-  `vamacro` (`clocks = <&vamacro>`): o frame generator liga.
-- Mesmo com `vamacro`, abrir `hw:0,0` falha no resume do codec com
-  `swrm_wait_for_wr_fifo_avail err write overflow` em `a740000` (sem "bus clash" no
-  boot atual) → `ASoC error (-61)` em `wcd937x_codec`. O `wcd937x` usa o escravo TX
-  (`swr0`) como regmap (CSR), então o barramento VA precisa drenar o FIFO de comandos
-  para qualquer reprodução/captura funcionar.
-- Pistas: ROCKNIX/`aupad` (SM6225, mesmo bloco LPASS) usa `swr1` TX "under the VA macro",
-  `assigned-clock-rates` iguais e observa que o voto `LPASS_HW_DCODEC_VOTE` é o único
-  aceito; o `wcd937x-sdw.c` tem bug de overflow do `tx-channel-mapping` (12 valores em
-  tabela de 11) corrigido com `min_t` no nosso tree. Verificar `wr_fifo_depth` lido de
-  `SWRM_COMP_PARAMS` no master VA (se 0, o loop acusa overflow imediatamente), a ordem
-  de resume `vamacro`/`swr0` e o reset `lpasscc 0`. Debugfs soundwire já disponível em
-  `/sys/kernel/debug/soundwire/` (montar debugfs).
+- **Sintoma**: `aplay -D hw:0,0` dava `write error: Input/output error` em ~0,5 s;
+  no kernel apenas `swrm_wait_for_wr_fifo_avail err write overflow`/`ASoC error
+  (-61)` e, depois do patch 0010, o trigger START funcionava mas não chegavam
+  eventos `DATA_WRITE_DONE` (o ADSP só drenava os buffers no EOS/STOP).
+- **Causa**: não era o SoundWire em si (os barramentos já estavam ativos); o
+  DAPM do card ficava todo `Off` porque os muxes do RX macro não estavam
+  configurados (`RX_MACRO RX0 MUX` em `ZERO`, `RX INT0_1 MIX1 INP0` em `ZERO`,
+  `RX INT0 DEM MUX` em `NORMAL_DSM_OUT`). Sem caminho DAPM completo, o RX macro
+  não era alimentado e o DMA do LPASS não consumia o stream.
+- **Correção**: UCM com as sequências acima; a captura também precisou do
+  `MultiMedia3 Mixer TX_CODEC_DMA_TX_3 = 1` no verb e das rotas do tx_macro
+  (`TX DEC0 MUX = SWR_MIC`, `TX SMIC MUX0 = SWR_MIC0/SWR_MIC4`,
+  `TX_AIF1_CAP Mixer DEC0 = 1`).
+- Avisos inofensivos que restam: `din-ports (3) mismatch with controller (4)` no
+  swr0 e `din-ports (0)/(5)` no swr1 (o DT segue o agatti upstream; só a portas
+  usadas são configuradas) e `wcd937x_codec: clk already disabled` ao desmontar
+  headphone (contador de clock do RX no driver do codec).
 
 ## Próximos passos
 
-1. Investigar o write overflow do SoundWire VA (`a740000`): conferir `wr_fifo_depth`,
-   a ordem de runtime resume (`vamacro` → `swr0`), o reset `lpasscc 0` e a configuração
-   de portas; comparar com o que o ROCKNIX/Nova-Deck usam no SM8250/SM6225.
-2. Com o codec respondendo, testar tom em `hw:0,0` com os switches do mixer
-   (`RX_CODEC_DMA_RX_0 Audio Mixer MultiMedia1`, `RX_RX0 Digital Volume`,
-   `EAR_RDAC Switch`/`EAR_PA Volume` ou `HPHL/HPHR` + `*_RDAC Switch`).
-3. Portar/habilitar o amplificador AW882xx (ou testar `aw88261` + ACF) e o caminho MI2S
-   primário para o alto-falante.
-4. Criar UCM (`alsa-ucm-conf` específico do cebu) para PipeWire/Phosh: rotas de
-   alto-falante, fone, ouvido, mic e chamadas; `callaudiod`/`wys` já estão instalados.
-5. Áudio de voz (VoiceMMode1) depende também de SIM/ModemManager (ver `docs/STATUS.md`).
+1. Habilitar o amplificador AW882xx do alto-falante (driver + ACF/firmware +
+   rota MI2S primário no DTS/UCM) e testar.
+2. Áudio de voz (`VoiceMMode1`) com SIM: rotas de voz no q6routing/UCM e
+   `callaudiod`.
+3. Testar fone/headset físicos (detecção de jack = input "Headset Jack",
+   `JackControl "Headphone Jack"` / `"Mic Jack"` no UCM).

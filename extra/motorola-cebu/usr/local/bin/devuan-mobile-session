@@ -64,6 +64,23 @@ if command -v dbus-update-activation-environment >/dev/null 2>&1; then
         XDG_SESSION_TYPE XDG_SESSION_DESKTOP XDG_RUNTIME_DIR 2>/dev/null || true
 fi
 
+# Áudio: PipeWire + WirePlumber + pipewire-pulse. O WirePlumber usa o UCM do
+# sm4250 (extra/motorola-cebu/usr/share/alsa/ucm2) para configurar as rotas do
+# WCD937x/RX macro (ouvido, fone, microfone).
+if command -v pipewire >/dev/null 2>&1; then
+    /usr/bin/pipewire > "$XDG_RUNTIME_DIR/pipewire.log" 2>&1 &
+    PIDS="$PIDS $!"
+    sleep 0.3
+    if command -v wireplumber >/dev/null 2>&1; then
+        /usr/bin/wireplumber > "$XDG_RUNTIME_DIR/wireplumber.log" 2>&1 &
+        PIDS="$PIDS $!"
+    fi
+    if command -v pipewire-pulse >/dev/null 2>&1; then
+        /usr/bin/pipewire-pulse > "$XDG_RUNTIME_DIR/pipewire-pulse.log" 2>&1 &
+        PIDS="$PIDS $!"
+    fi
+fi
+
 # Teclado virtual: phosh-osk-stub é o padrão do Phosh 0.46; squeekboard fica de fallback.
 if command -v phosh-osk-stub >/dev/null 2>&1; then
     /usr/bin/phosh-osk-stub --allow-replacement > "$XDG_RUNTIME_DIR/osk.log" 2>&1 &

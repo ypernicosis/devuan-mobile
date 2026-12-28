@@ -1,0 +1,73 @@
+From f8f86d5b6897f48e31f8ed1d461c41e1486c55bc Mon Sep 17 00:00:00 2001
+From: Devuan Mobile Builder <builder@devuan-mobile.invalid>
+Date: Mon, 28 Dec 2026 16:44:06 +0000
+Subject: [PATCH] soundwire: qcom: reinit the link on resume when clock stop is
+ not supported
+
+The WCD937x codec does not come back after the controller enters clock
+stop: on the next runtime resume the link never enables its frame
+generator and the command FIFO stalls (write overflow).
+
+Decide clock stop support at runtime suspend time, when the slave drivers
+had a chance to set their properties, and honor a new
+"qcom,clock-stop-not-supported" controller property for peripherals that
+silently fail the clock stop handshake.  Such controllers take the
+existing full reset/reinit path on resume.
+---
+ drivers/soundwire/qcom.c | 22 ++++++++++++++++++----
+ 1 file changed, 18 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/soundwire/qcom.c b/drivers/soundwire/qcom.c
+index 28a87b3d0..e99328338 100644
+--- a/drivers/soundwire/qcom.c
++++ b/drivers/soundwire/qcom.c
+@@ -749,14 +749,10 @@ static int qcom_swrm_enumerate(struct sdw_bus *bus)
+ 
+ 		sdw_extract_slave_id(bus, addr, &id);
+ 		found = false;
+-		ctrl->clock_stop_not_supported = false;
+ 		/* Now compare with entries */
+ 		list_for_each_entry_safe(slave, _s, &bus->slaves, node) {
+ 			if (sdw_compare_devid(slave, id) == 0) {
+ 				qcom_swrm_set_slave_dev_num(bus, slave, i);
+-				if (slave->prop.clk_stop_mode1)
+-					ctrl->clock_stop_not_supported = true;
+-
+ 				found = true;
+ 				break;
+ 			}
+@@ -2181,6 +2177,22 @@ static int __maybe_unused swrm_runtime_resume(struct device *dev)
+ 	return 0;
+ }
+ 
++static bool qcom_swrm_clock_stop_supported(struct qcom_swrm_ctrl *ctrl)
++{
++	struct sdw_slave *slave;
++
++	if (of_property_read_bool(ctrl->dev->of_node, "qcom,clock-stop-not-supported"))
++		return false;
++
++	guard(mutex)(&ctrl->bus.bus_lock);
++	list_for_each_entry(slave, &ctrl->bus.slaves, node) {
++		if (slave->prop.clk_stop_mode1)
++			return false;
++	}
++
++	return true;
++}
++
+ static int __maybe_unused swrm_runtime_suspend(struct device *dev)
+ {
+ 	struct qcom_swrm_ctrl *ctrl = dev_get_drvdata(dev);
+@@ -2192,6 +2204,8 @@ static int __maybe_unused swrm_runtime_suspend(struct device *dev)
+ 		return 0;
+ 	}
+ 
++	ctrl->clock_stop_not_supported = !qcom_swrm_clock_stop_supported(ctrl);
++
+ 	swrm_wait_for_wr_fifo_done(ctrl);
+ 	if (!ctrl->clock_stop_not_supported) {
+ 		/* Mask bus clash interrupt */
+-- 
+2.53.0
+

@@ -1,0 +1,38 @@
+From 34701d3cfd63c4ccce876aec2a90eac9960c4b8e Mon Sep 17 00:00:00 2001
+From: Devuan Mobile Builder <builder@devuan-mobile.invalid>
+Date: Mon, 28 Dec 2026 16:52:08 +0000
+Subject: [PATCH] soundwire: qcom: skip ports without word length parameters
+
+Master ports whose DT entry leaves qcom,ports-word-length as 0xff do not
+get their sdw_port_params filled by sdw_compute_params().  Programming
+them used to call qcom_swrm_port_params() with num 0 (and bps 0), which
+trips the port_num WARN in qcom_swrm_port_target() and writes the block
+control register of a bogus port.  Skip the write in that case.
+
+Fixes capture preparations on the VA/TX master (swr0) of the cebu.
+---
+ drivers/soundwire/qcom.c | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/drivers/soundwire/qcom.c b/drivers/soundwire/qcom.c
+index e99328338..54b325aa3 100644
+--- a/drivers/soundwire/qcom.c
++++ b/drivers/soundwire/qcom.c
+@@ -1229,6 +1229,14 @@ static int qcom_swrm_port_params(struct sdw_bus *bus,
+ 	struct qcom_swrm_ctrl *ctrl = to_qcom_sdw(bus);
+ 	u32 offset = ctrl->reg_layout[SWRM_OFFSET_DP_BLOCK_CTRL_1];
+ 
++	/*
++	 * Ports whose DT entry leaves qcom,ports-word-length unset (0xff) do
++	 * not get word length/flow parameters filled by the core.  Skip them
++	 * instead of writing the block control register of port 0.
++	 */
++	if (!p_params->num || !p_params->bps)
++		return 0;
++
+ 	return qcom_swrm_port_reg_write(ctrl, p_params->num,
+ 					SWRM_DPn_BLOCK_CTRL_1(offset, p_params->num),
+ 					p_params->bps - 1);
+-- 
+2.53.0
+
