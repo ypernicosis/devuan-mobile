@@ -23,7 +23,7 @@ móvel nativa" pronta no Debian/Devuan sem systemd**. As alternativas reais são
 1. **Phosh enxuto + curadoria de apps adaptativos** (Phosh não é o GNOME desktop; dá
    para cortar daemons e trocar todo app "de computador" por equivalente móvel);
 2. **Sxmo como sessão "ultra-leve" opcional** (`sxmo-utils` 1.12 está no Debian 13);
-3. **Maemo Leste/Hildon comoexperimento** (mesma base Devuan Excalibur, mas fora do
+3. **Maemo Leste/Hildon como experimento** (mesma base Devuan Excalibur, mas fora do
    Debian e com telefonia oFono/Telepathy);
 4. Lomiri e Plasma Mobile: descartados como padrão por peso (Lomiri ainda exige
    `systemd --user`).
@@ -84,8 +84,10 @@ GNOME Text Editor, powersupply-gtk, Phosh Mobile Settings/Tour/Plugins, Phrog.
   `crbtfw12.tlv` inexistente). O probe do kernel acontece cedo demais (esgota os
   retries antes do combo ser alimentado pelo Wi-Fi). O fixup refaz o bind do serdev
   `serial0-0`, grava o `BD_ADDR` de `androidboot.btmacaddr=` via `btmgmt public-addr`
-  e liga o `hci0` (detalhe: o mgmt fica preso ~1 min logo após o bind; o script
-  tenta a cada 8 s até ~140 s de uptime e aí o `btmgmt` responde na hora).
+  e liga o `hci0`. Detalhe: logo após o bind o mgmt ainda não responde (o `btmgmt`
+  pendura); isso só se resolve depois de ~100–170 s de uptime (expiração do estado do
+  probe que falhou no boot). O script espera até 175 s, chama `btmgmt public-addr` uma
+  vez (com o `bluetoothd` rodando) e então o firmware é baixado de novo e o `hci0` sobe.
   Resultado: `hci0 UP RUNNING`, `BD Address 0C:EC:8D:CA:CC:48`, `Powered: yes`.
 
 ### 2.5 Medições no aparelho (boot limpo, 3.588 MB visíveis)
