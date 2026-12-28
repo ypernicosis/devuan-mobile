@@ -101,11 +101,13 @@ chmod 755 "$ROOTFS/usr/local/bin/devuan-mobile-session" \
           "$ROOTFS/usr/local/bin/devuan-mobile-info" \
           "$ROOTFS/usr/local/bin/devuan-mobile-radio-fixup.sh" \
           "$ROOTFS/usr/local/bin/devuan-mobile-audio-probe.sh" \
+          "$ROOTFS/usr/local/bin/devuan-mobile-sensors-start.sh" \
           "$ROOTFS/etc/init.d/devuan-mobile-phosh" \
-          "$ROOTFS/etc/init.d/devuan-mobile-msm"
+          "$ROOTFS/etc/init.d/devuan-mobile-msm" \
+          "$ROOTFS/etc/elogind/system-sleep/50-usb-gadget.sh"
 ln -sf /usr/share/zoneinfo/UTC "$ROOTFS/etc/localtime"
 
-log "Criando usuário padrão (devuan/devuan; root/toor) e habilitando sessão"
+log "Criando usuário padrão (devuan/1234; root/toor) e habilitando sessão"
 chroot "$ROOTFS" /bin/bash -eu <<'EOS'
 for g in sudo video render input audio netdev plugdev bluetooth dialout cdrom floppy; do
     getent group "$g" >/dev/null || groupadd -r "$g"
@@ -113,15 +115,16 @@ done
 id devuan >/dev/null 2>&1 || useradd -m -s /bin/bash \
     -G sudo,video,render,input,audio,netdev,plugdev,bluetooth,dialout,cdrom,floppy devuan
 echo 'root:toor' | chpasswd
-echo 'devuan:devuan' | chpasswd
+echo 'devuan:1234' | chpasswd
 update-rc.d devuan-mobile-phosh defaults
 update-rc.d devuan-mobile-msm defaults
 # O áudio é configurado pelo UCM/PipeWire; evita restaurar um asound.state antigo
 # (que religava switches do WCD937x fora de hora, ex.: EAR + HPHL juntos).
 update-rc.d alsa-utils disable >/dev/null 2>&1 || true
 rm -f /var/lib/alsa/asound.state
-# O RTC do PMIC nao guarda a hora (SET_TIME falha): quem restaura a hora e o
-# fake-hwclock; o hwclock.sh leria o RTC zerado e voltaria para 1970.
+# O RTC do PMIC nao guarda a hora (o SPMI bloqueia a escrita no RTC com
+# EPERM): quem restaura a hora e o fake-hwclock e o hwclock.sh leria o RTC
+# zerado (1970), entao fica desabilitado.
 update-rc.d hwclock.sh disable >/dev/null 2>&1 || true
 rm -f /etc/adjtime
 ldconfig

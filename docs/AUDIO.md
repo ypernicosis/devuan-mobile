@@ -36,7 +36,7 @@ Estado: **reprodução e captura funcionando** pelo WCD937x/LPASS com UCM própr
   attenuation=18 dB` com `Speaker Playback Volume=12` e `aplay` rc=0. O UCM tem o
   device "Speaker" (prioridade 150; controle `PRI_MI2S_RX Audio Mixer MultiMedia1`).
 - **UCM/PipeWire no rootfs final**: o overlay `extra/motorola-cebu` já leva o UCM
-  e `lib/firmware/aw882xx_spk_reg.bin`; falta gerar a imagem nova e testar a
+  e `usr/lib/firmware/aw882xx_spk_reg.bin`; falta gerar a imagem nova e testar a
   instalação limpa.
 
 Ainda **falta**:

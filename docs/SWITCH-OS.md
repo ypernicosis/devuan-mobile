@@ -124,8 +124,8 @@ sistema de arquivos. Portanto há duas opções:
 - O driver de touch baixa firmware proprietário da Motorola que precisa ser
   extraído do próprio aparelho (`extract-vendor-firmware.sh`); ele não é
   redistribuído neste repositório.
-- Sem criptografia/senha configurada no Devuan ainda; credenciais padrão do
-  rootfs: `root/toor`, `devuan/devuan`.
+- Sem criptografia de disco no Devuan ainda; credenciais padrão do
+  rootfs: `root/toor`, `devuan/1234`.
 
 ## Comandos de emergência
 

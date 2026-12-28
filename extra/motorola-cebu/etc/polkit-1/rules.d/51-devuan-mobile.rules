@@ -1,7 +1,20 @@
-// Devuan Mobile: permite ao grupo netdev gerenciar conexões do NetworkManager
-// mesmo sem uma sessão systemd-logind registrada no polkit.
+// Devuan Mobile: sem systemd/elogind-login (sessao iniciada pelo SysV init),
+// o polkit nao reconhece a sessao do devuan como ativa e pede autenticacao
+// interativa para suspender/desligar/reiniciar. Essas acoes sao liberadas para
+// o grupo netdev (usado pelos usuarios locais do aparelho).
 polkit.addRule(function(action, subject) {
     if (action.id.indexOf("org.freedesktop.NetworkManager.") === 0 &&
+        subject.isInGroup("netdev")) {
+        return polkit.Result.YES;
+    }
+    if ((action.id == "org.freedesktop.login1.suspend" ||
+         action.id == "org.freedesktop.login1.suspend-multiple-sessions" ||
+         action.id == "org.freedesktop.login1.hibernate" ||
+         action.id == "org.freedesktop.login1.hibernate-multiple-sessions" ||
+         action.id == "org.freedesktop.login1.reboot" ||
+         action.id == "org.freedesktop.login1.reboot-multiple-sessions" ||
+         action.id == "org.freedesktop.login1.power-off" ||
+         action.id == "org.freedesktop.login1.power-off-multiple-sessions") &&
         subject.isInGroup("netdev")) {
         return polkit.Result.YES;
     }

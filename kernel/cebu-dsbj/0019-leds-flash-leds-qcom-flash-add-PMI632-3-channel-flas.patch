@@ -1,0 +1,47 @@
+From a092701123b4a2076b92b6d899929469daaba5ab Mon Sep 17 00:00:00 2001
+From: Devuan Mobile Builder <builder@devuan-mobile.invalid>
+Date: Mon, 28 Dec 2026 18:59:27 +0000
+Subject: [PATCH] leds: flash: leds-qcom-flash: add PMI632 3-channel flash
+ module
+
+O modulo de flash LED do PMI632 (usado no cebu) reporta tipo 0x18 e
+subtipo 0x05, que o driver nao reconhecia. Usa a mesma tabela de
+registradores 3ch do PM8150/PM6150L (0x40/0x43/0x46/0x47/0x49/0x4c/
+0x56-0x58, torch clamp 0xec).
+---
+ drivers/leds/flash/leds-qcom-flash.c | 12 ++++++++++++
+ 1 file changed, 12 insertions(+)
+
+diff --git a/drivers/leds/flash/leds-qcom-flash.c b/drivers/leds/flash/leds-qcom-flash.c
+index 847a14127..57b73c94e 100644
+--- a/drivers/leds/flash/leds-qcom-flash.c
++++ b/drivers/leds/flash/leds-qcom-flash.c
+@@ -23,6 +23,7 @@
+ #define FLASH_SUBTYPE_REG		0x05
+ #define FLASH_SUBTYPE_3CH_PM8150_VAL	0x04
+ #define FLASH_SUBTYPE_3CH_PMI8998_VAL	0x03
++#define FLASH_SUBTYPE_3CH_PMI632_VAL	0x05
+ #define FLASH_SUBTYPE_4CH_VAL		0x07
+ 
+ #define FLASH_STS_3CH_OTST1		BIT(0)
+@@ -892,6 +893,17 @@ static int qcom_flash_led_probe(struct platform_device *pdev)
+ 				    sizeof(mvflash_3ch_pmi8998_regs), GFP_KERNEL);
+ 		if (!regs)
+ 			return -ENOMEM;
++	} else if (val == FLASH_SUBTYPE_3CH_PMI632_VAL) {
++		/*
++		 * PMI632 (Moto G9 Power / SM6115): 3-channel flash module with
++		 * the same register layout as the PM8150/PM6150L module.
++		 */
++		flash_data->hw_type = QCOM_MVFLASH_3CH;
++		flash_data->max_channels = 3;
++		regs = devm_kmemdup(dev, mvflash_3ch_regs, sizeof(mvflash_3ch_regs),
++				    GFP_KERNEL);
++		if (!regs)
++			return -ENOMEM;
+ 	} else if (val == FLASH_SUBTYPE_4CH_VAL) {
+ 		flash_data->hw_type = QCOM_MVFLASH_4CH;
+ 		flash_data->max_channels = 4;
+-- 
+2.53.0
+

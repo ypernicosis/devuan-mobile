@@ -1,0 +1,36 @@
+From a2d90d77fc4f26aa70a3d683134373bf76a531e8 Mon Sep 17 00:00:00 2001
+From: Michael McAllister <me@michaelmcallister.org>
+Date: Mon, 28 Dec 2026 18:45:02 +0000
+Subject: [PATCH 16/18] misc: fastrpc: allow pending RPC waits to enter the
+ freezer
+
+Adaptado do Moto G10 (capri): esperas de invocacao do DSP usam
+TASK_INTERRUPTIBLE | TASK_FREEZABLE para que clientes de sensores
+(hexagonrpcd) nao atrapalhem o congelamento de tarefas no suspend.
+---
+ drivers/misc/fastrpc.c | 9 ++++++++-
+ 1 file changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/misc/fastrpc.c b/drivers/misc/fastrpc.c
+index ea0adc8f8..03aeeade1 100644
+--- a/drivers/misc/fastrpc.c
++++ b/drivers/misc/fastrpc.c
+@@ -1425,7 +1425,14 @@ static inline int fastrpc_wait_for_response(struct fastrpc_invoke_ctx *ctx,
+ 		if (!wait_for_completion_timeout(&ctx->work, 10 * HZ))
+ 			err = -ETIMEDOUT;
+ 	} else {
+-		err = wait_for_completion_interruptible(&ctx->work);
++		/*
++		 * Preserve the in-flight request while freezing userspace. A fake
++		 * freezer signal would otherwise restart the ioctl and submit a
++		 * second request while the DSP still owns the first one. Normal
++		 * signals remain interruptible; this only changes freezer waits.
++		 */
++		err = wait_for_completion_state(&ctx->work,
++					TASK_INTERRUPTIBLE | TASK_FREEZABLE);
+ 	}
+ 
+ 	return err;
+-- 
+2.53.0
+

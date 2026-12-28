@@ -50,7 +50,7 @@ pelo ABL da Motorola no kernel mainline. O roteiro que foi executado neste apare
    da `userdata`, grava a vbmeta Linux mínima e marca `boot_b` como *successful* no GPT
    (sem isso o slot esgota as 7 tentativas e o aparelho para de bootar).
 5. Acesso: SSH pelo link-local IPv6 do `usb0` (`fe80::...%en8`) com usuário `devuan`
-   (senha `devuan`; root `toor`) ou console serial em `/dev/cu.usbmodem*`.
+   (senha `1234`; root `toor`) ou console serial em `/dev/cu.usbmodem*`.
 
 Detalhes do porquê de cada decisão (v1 vs v2, dtbo, vbmeta, GPT A/B): `docs/ABL.md`.
 Estado atual e pendências: `docs/STATUS.md`.
@@ -148,7 +148,7 @@ do toque físico). Para validar o vidro físico, rode
 | Usuário | Senha | Grupos |
 |---|---|---|
 | `root` | `toor` | — |
-| `devuan` | `devuan` | `sudo, video, render, input, audio, netdev, plugdev, bluetooth, dialout, cdrom, floppy` |
+| `devuan` | `1234` | `sudo, video, render, input, audio, netdev, plugdev, bluetooth, dialout, cdrom, floppy` |
 
 Troque com `passwd` antes de expor o sistema em rede.
 

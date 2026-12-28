@@ -1,0 +1,49 @@
+From 04f6da2d0ef2c3de49783890da4b0d83d237d024 Mon Sep 17 00:00:00 2001
+From: Devuan Mobile Builder <builder@devuan-mobile.invalid>
+Date: Mon, 28 Dec 2026 18:53:44 +0000
+Subject: [PATCH] arm64: dts: qcom: cebu: describe the PMI632 flash LED
+
+O modulo de flash LED do PMI632 fica no SID 3 do SPMI (pmic@3, junto
+com LPG/vibrator/LCDB), endereco 0xd300, e usa o driver generico
+leds-qcom-flash (qcom,spmi-flash-led). O aparelho tem um LED de
+flash/torch nos canais 1 e 2 (no estoque, led_switch_0 com mascara 0x03).
+---
+ .../boot/dts/qcom/sm6115-motorola-cebu.dtsi   | 22 +++++++++++++++++++
+ 1 file changed, 22 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm6115-motorola-cebu.dtsi b/arch/arm64/boot/dts/qcom/sm6115-motorola-cebu.dtsi
+index 3ed681d93..c7e69d4cf 100644
+--- a/arch/arm64/boot/dts/qcom/sm6115-motorola-cebu.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm6115-motorola-cebu.dtsi
+@@ -7,6 +7,28 @@
+ #include "sm6115.dtsi"
+ #include "sm6115-motorola-common.dtsi"
+ 
++/* LED de flash/torch do PMI632 (SID 3 no SPMI, como no estoque): driver
++ * leds-qcom-flash (qcom,spmi-flash-led), LED unico nos canais 1 e 2.
++ */
++&spmi_bus {
++	pmic@3 {
++		led-controller@d300 {
++			compatible = "qcom,pm6150l-flash-led", "qcom,spmi-flash-led";
++			reg = <0xd300>;
++			status = "okay";
++
++			led-0 {
++				function = LED_FUNCTION_FLASH;
++				color = <LED_COLOR_ID_WHITE>;
++				led-sources = <1>, <2>;
++				led-max-microamp = <500000>;
++				flash-max-microamp = <1500000>;
++				flash-max-timeout-us = <1280000>;
++			};
++		};
++	};
++};
++
+ &battery {
+ 	voltage-min-design-microvolt = <3400000>;
+ 	voltage-max-design-microvolt = <4450000>;
+-- 
+2.53.0
+
