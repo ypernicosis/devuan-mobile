@@ -1,0 +1,2 @@
+boot_a idx 36 attr=0x102a000000000048 prio 2 active 0 retry 5 succ 0 unboot 0
+boot_b idx 37 attr=0x107f000000000048 prio 3 active 1 retry 7 succ 1 unboot 0

@@ -5,3 +5,5 @@ tmp/
 *.tar.gz
 *.img
 !docs/evidence/*.png
+
+.DS_Store

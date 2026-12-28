@@ -1,160 +1,169 @@
-# Como o ABL do Moto G9 Power aceita um Linux-only (análise do bootloader)
+# Como o ABL do Moto G9 Power inicia um Linux-only (análise + resultado validado)
 
-Pesquisa feita em 27/12/2026 para entender por que o kernel mainline não subia pelo
-boot normal do celular e qual é o layout **correto** para um aparelho só com Linux
-(sem Android). O ABL (Android Bootloader, o `abl_a/abl_b` do Moto G9 Power) é um
-aplicativo UEFI da Qualcomm; o código do `QcomModulePkg` usado como referência é o
-espelho público [`Project-Aloha/mu_aloha_platforms`](https://github.com/Project-Aloha/mu_aloha_platforms)
-(`Platforms/QcomModulePkg/`), que implementa o mesmo fluxo do ABL desta geração
-(SM6115/SM4250, boot.img header v2). O ABL da Motorola de 2021 pode ter patches
-próprios, mas o comportamento observado no aparelho bate com esse código.
+Pesquisa feita em 27–28/12/2026 e **validada no aparelho**: o Moto G9 Power (cebu, XT2091-4)
+inicia **direto no kernel Linux mainline pelo ABL da Motorola**, sem U-Boot e sem Android,
+com o rootfs Devuan + Phosh em `userdata`, display, backlight, touch e GPU funcionando.
+Este documento registra o que foi aprendido — inclusive as hipóteses que se mostraram
+erradas — para que a instalação seja reproduzível.
 
-## 1. Fluxo de boot normal do ABL
+Referências de código do bootloader: espelho público
+[`Project-Aloha/mu_aloha_platforms`](https://github.com/Project-Aloha/mu_aloha_platforms)
+(`Platforms/QcomModulePkg/`: `BootLib/BootLinux.c`, `BootLib/LocateDeviceTree.c`,
+`BootLib/UpdateDeviceTree.c`, `Library/VerifiedBoot.c`, `Library/PartitionTableUpdate.c`).
+O ABL real da Motorola (`MBM-3.0-cebu_retail-5a987d919e9-221115`) tem diferenças de
+comportamento observadas empiricamente e anotadas abaixo.
 
-`Application/LinuxLoader/LinuxLoader.c`:
+## 1. Resumo do caminho que funciona
 
-1. `LoadImageAndAuth(&Info)` → `VerifiedBoot.c:LoadImageAndAuthVB2()`:
-   - Valida o header do boot.img (`CheckImageHeader`: magic `ANDROID!`,
-     `kernel_size`, `ramdisk_size`, `page_size`, `dtb_size` no v2);
-   - Com AVB (vbmeta) pede as partições `boot` e `dtbo` (e `vendor_boot` só em
-     header v3). Com o bootloader desbloqueado (`AllowVerificationError`), falhas de
-     assinatura são toleradas — mas as partições ainda são **carregadas** em
-     `Info.Images[]` (`boot_b`, `dtbo_b`).
-2. `BootLinux(&Info)` → `BootLib/BootLinux.c`:
-   - `UpdateBootParamsSizeAndCmdLine()` lê tamanhos e a cmdline do header;
-   - `UpdateKernelModeAndPkg()` detecta kernel gzip ou `Image` arm64 (magic
-     `ARM\x64` = 0x644d5241 em 0x38; sem esse magic o ABL trata como kernel 32-bit);
-   - `UpdateBootParams()` calcula `KernelLoadAddr` (região "Kernel" do mapa de
-     memória UEFI + `KERNEL_64BIT_LOAD_OFFSET` 0x80000), `RamdiskLoadAddr` e
-     `DeviceTreeLoadAddr`;
-   - `GZipPkgCheck()` descomprime kernels gzip e confere
-     `ImageSize <= DeviceTreeLoadAddr - KernelLoadAddr`;
-   - **`DTBImgCheckAndAppendDT()`** (o ponto crítico, ver §2);
-   - `UpdateCmdLine()` acrescenta `androidboot.*` e parâmetros do vbmeta;
-   - `LoadAddrAndDTUpdate()` → `UpdateDeviceTree()` (em `UpdateDeviceTree.c`):
-     - preenche o nó `/memory` com o mapa de RAM do SMEM (o DTB mainline pode ter
-       `reg` zerado; o ABL sobrescreve);
-     - exige os nós `/memory` e `/chosen` (busca por caminho via libfdt, que aceita
-       omitir o `@unidade`); adiciona `bootargs`, `rng-seed`, `kaslr-seed`,
-       `linux,initrd-start/end` e atualiza `/firmware/android/fstab` (se existir);
-     - copia o initramfs para `RamdiskLoadAddr`;
-   - desliga os boot services UEFI e salta para o kernel:
-     `LinuxKernel(DeviceTreeLoadAddr, 0, 0, 0)`.
+Layout Linux-only validado:
 
-## 2. O ponto crítico: DTB embutido × partição `dtbo`
-
-Em `DTBImgCheckAndAppendDT()` (`BootLinux.c`):
-
-- Para header v2, o ABL calcula o offset do DTB dentro do boot.img:
-  `page_size * (1 + páginas(kernel) + páginas(ramdisk) + páginas(second) + páginas(recovery_dtbo))`,
-  e `ImageSize = dtb_size + offset`.
-- Em seguida chama `LoadAndValidateDtboImg()` (`PartitionTableUpdate.c`), que
-  carrega a partição **`dtbo`** (`dtbo_b` no slot ativo) e valida a tabela DTBO
-  (magic `0xd7b7ab1e`, header 32 bytes, entrada 32 bytes):
-  - **dtbo válido** → `DtboImgInvalid = TRUE` → caminho de **overlay**:
-    1. `GetSocDtb()` (`LocateDeviceTree.c`) varre os DTBs no boot.img e exige um
-       DTB com `qcom,msm-id` compatível (`SOC_MATCH`);
-    2. `GetDtboNeeded()` devolve a global `DtboNeed` (começa `TRUE`; só vira
-       `FALSE` se `CheckAllBitsSet(DtMatchVal)` — e `ALL_BITS_SET` exige
-       `SOC_MATCH`, `VARIANT_MATCH`, `SUBTYPE_EXACT_MATCH`, `FOUNDRYID_EXACT_MATCH`,
-       **16 bits de modelo exato de PMIC** (`PMIC_MATCH_EXACT_MODEL_IDX0..15`) e
-       `SOFTSKU_EXACT_MATCH`). Na prática é inatingível para o DTB stock do cebu;
-       ou seja, **com dtbo válido o ABL sempre tenta aplicar o overlay**;
-    3. `GetBoardDtb()` acha a entrada do dtbo compatível com a placa e
-       `ApplyOverlay()` roda `ufdt_install_blob()` + `ufdt_apply_multi_overlay()`.
-       O fragmento do `dtbo_b` stock (152.085 bytes, tabela com 1 entrada) é um
-       overlay Motorola com `compatible = "qcom,bengal-cebu", "qcom,bengal-moto",
-       "qcom,bengal"; qcom,msm-id = <0x1bc 0x10000>; qcom,board-id = <0x00 0xa000>`
-       e dezenas de `fragment@N` que apontam (via `__fixups__`) para nós/labels do
-       DTB Android stock. Aplicar isso sobre o DTB mainline falha → `BootLinux()`
-       retorna erro → o ABL volta ao fastboot (ou fica no logo, no boot normal).
-  - **dtbo ausente ou inválido** → `DtboImgInvalid = FALSE` → caminho de **DTB
-    único ("single appended DTB")**:
-    `DeviceTreeAppended()` tenta casar entradas; sem match, o ABL verifica se há
-    um único FDT no offset do DTB (sem um segundo FDT logo em seguida) e faz
-    `CopyMem(DeviceTreeLoadAddr, SingleDtHdr, totalsize)`. É o caminho previsto
-    para imagens não-Android/GSI cujo DTB já é completo. Foi o que aconteceu
-    quando zeramos o início do `dtbo_b` (magic inválido): o ABL aceitou o DTB
-    mainline e o U-Boot subiu.
-
-### Por que `dtbo` existe e por que remover é o certo aqui
-
-O `dtbo_a/dtbo_b` é um mecanismo **do Android**: o DTB do boot.img seria um DTB
-genérico de SoC e o dtbo adiciona a configuração da placa (display, touch, PMIC,
-termal etc.) por overlay. O DTB mainline do cebu já é completo (display DSBJ,
-touch, PMIC, etc.), então o overlay Android não só é desnecessário como
-incompatível. Num aparelho **só com Linux**, as partições `dtbo_*` devem ser
-apagadas (não é contorno: é remover um artefato do Android; o ABL tem caminho
-explícito para boot.img com DTB embutido quando não há DTBO válido).
-
-## 3. Outras descobertas no aparelho
-
-- **`fastboot boot` do ABL** funciona para imagens stock (e para o boot.img stock
-  remontado); com payload custom + DTB mainline + dtbo válido ele retorna ao
-  fastboot em ~4 s porque `CmdBoot` → `BootLinux` retorna erro (o mesmo overlay
-  acima).
-- **`fastboot flash recovery_b`** pelo ABL é recusado com
-  `(bootloader) Preflash validation failed` (proteção da Motorola para essa
-  partição; `boot_b` e `dtbo_b` aceitam imagens custom). Não precisamos de
-  `recovery_*` num aparelho Linux-only.
-- **Retry de slot A/B**: cada tentativa de boot normal que falha decrementa
-  `slot-retry-count:_b` (e pode marcar o slot como não-bootável). Ao remover o
-  Android, `misc`/metadados A/B devem ser limpos (ou `fastboot --set-active=b`
-  após restaurar o slot).
-- O **console de vídeo do U-Boot** funciona no painel DSBJ via
-  `simple-framebuffer` (`/chosen/framebuffer@5c000000`) — foi assim que vimos o
-  log do `bootflow scan` na tela. O kernel mainline, quando chegar ao fbcon
-  (`console=tty0`), deve mostrar os logs no mesmo framebuffer.
-
-## 4. Layout Linux-only proposto (Android removido por completo)
-
-| Partição (eMMC) | Tamanho | Ação no Linux-only |
+| Partição (eMMC) | Tamanho | Conteúdo no Linux-only |
 |---|---|---|
-| `dtbo_a`, `dtbo_b` | 24 MiB cada | **apagar** (sem overlay Android; ABL usa o DTB do boot.img) |
-| `super` | 9,09 GiB | **apagar** (é o system/vendor/product/system_ext do Android) |
-| `metadata` | 16 MiB | apagar (criptografia FBE do Android) |
-| `misc` | 384 KiB | apagar (metadados de slot/retry do ABL) |
-| `recovery_a`, `recovery_b` | 100 MiB cada | apagar (Android recovery; também bloqueada por preflash) |
-| `vbmeta_a/b`, `vbmeta_system_*` | — | apagar/ignorar (unlocked tolera AVB) |
-| `userdata` | 105 GiB | vira o **rootfs Devuan** (ext4, rótulo `devuan-rootfs`) |
-| `boot_b` | 96 MiB | **boot.img v2 mainline** (kernel + DTB embutido + initramfs) |
-| `boot_a` | 96 MiB | apagar/ignorar (ou manter backup do stock) |
+| `boot_b` (mmcblk0p37) | 96 MiB | **boot.img v1** (legado): payload `gzip(Image mainline) + DTB mainline anexado`, ramdisk = initramfs (busybox ACM+ECM + firmware do touch), header_version=1, base `0x10000000`, kernel_offset `0x8000`, ramdisk_offset `0x01000000`, second_offset `0x00f00000`, tags_offset `0x100`, os_version `0.0.0`, os_patch_level `2028-09-21` |
+| `dtbo_a` (p38), `dtbo_b` (p39) | 24 MiB cada | **descartadas** (`blkdiscard`; leitura = zeros) |
+| `vbmeta_a`, `vbmeta_b`, `vbmeta_system_a/b` | 64 KiB cada | **vbmeta mínima Linux** gerada por `avbtool make_vbmeta_image --flags 3 --padding_size 65536` (válida, sem descritores Android) |
+| `userdata` (p77) | 105,4 GiB | primeiros 4 GiB = rootfs Devuan ext4 `LABEL=devuan-rootfs`; cauda descartada |
+| `boot_a` (p36), `recovery_a/b`, `metadata`, `misc`, `super` | — | **descartadas** (`blkdiscard`; zeros). `super` tinha system/vendor/product/system_ext do Android |
+| Firmware/calibração: `modem_a/b`, `dsp_*`, `bluetooth_*`, `persist`, `fsg_*`, `modemst*`, `devinfo`, `abl_*`, `xbl_*`, `tz_*`, `hyp_*`, `devcfg_*`, `keymaster_*`, `cmnlib*`, `rpm_*`, `qupfw_*`, `uefisecapp_*`, `storsec_*`, `prov_*`... | — | **preservadas** (bootloader e firmware/calibração de hardware; não são “Android”) |
 
-`system_a/vendor_a/product_a/system_b/...` são partições lógicas dentro de
-`super` — apagar `super` já elimina todas.
+Atributos GPT do `boot_b` (bits 48..55 da entrada GPT): prioridade 3, `active=1`,
+`retry=7`, `successful=1`, `unbootable=0`. O bit 60 (Motorola) e os bits 0..47 são
+preservados; CRCs da tabela de partições e dos dois cabeçalhos GPT são recalculados.
 
-Opcionalmente, depois de o Linux estar rodando, o GPT pode ser reescrito
-(`sgdisk`/`parted` no próprio Devuan) para transformar `super`/`userdata` num
-layout simples (ex.: `boot` + `rootfs`), mas isso não é necessário para o ABL
-aceitar o boot: o ABL só precisa do `boot_b` válido e de nenhum `dtbo` válido.
+## 2. O que NÃO funciona (testado no aparelho)
 
-## 5. Procedimento limpo
+- **boot.img v2 com o DTB na seção `dtb` e `dtbo` apagado**: o ABL do cebu falha no
+  `BootLinux` e volta ao fastboot em ~3–4 s, **mesmo com a imagem stock v2** (testado com
+  `boot_b-stock.img` + `dtbo_b` zerado). Com `dtbo_b` stock válido a imagem stock v2 sobe
+  (overlay Android se aplica ao DTB stock); com DTB mainline o overlay não aplica.
+  Portanto o caminho “v2 + DTB embutido + dtbo apagado” descrito em versões anteriores
+  deste documento **não funciona** no ABL da Motorola deste aparelho.
+- **`nodtbo` no cmdline**: não é reconhecido por este ABL (existe em ABLs de outros
+  aparelhos, ex. AYN Odin); não fez diferença.
+- **DTBO customizado com overlay inofensivo** (`target-path = "/"`): a tentativa fez o
+  ABL cair/retornar ao boot normal (o caminho de overlay com `libufdt`/`uFDT` da Motorola
+  não se mostrou confiável para DTB mainline); não é necessário.
+- **`fastboot erase dtbo_b` / `erase misc` / `erase userdata`**: o fastboot da Motorola
+  recusa (`Permission denied` / `Preflash validation failed`). `fastboot flash dtbo_b
+  zeros-4k` grava só 4 KiB; o resto da partição continua com lixo antigo. A remoção limpa
+  é feita por `blkdiscard` dentro do Linux.
+- **`fastboot flash userdata` (imagem sparse)**: recusado com `flash permission denied`
+  no write. O rootfs foi gravado diretamente em `userdata` via `dd` a partir do Linux
+  (initramfs) usando a rede USB ECM (stream TCP + gzip).
+- **`fastboot boot` com slot `unbootable`**: retorna `Failed to load/authenticate boot
+  image: Not Found`; após `fastboot --set-active=b` o slot volta a bootable.
 
-1. No fastboot do ABL (Power + Volume Baixo):
-   - gravar zeros (ou `fastboot erase`, quando aceito) em `dtbo_a` e `dtbo_b`;
-   - gravar `devuan-mobile-cebu-boot.img` em `boot_b`;
-   - testar o boot normal → kernel mainline deve subir (initramfs com console USB
-     ACM/ECM).
-2. Apagar o resto do Android (fastboot ou, já no Linux, `blkdiscard`/`wipefs`):
-   `super`, `metadata`, `misc`, `recovery_*`, `vbmeta*`.
-3. Gravar a imagem ext4 do rootfs Devuan em `userdata` (`fastboot flash userdata
-   rootfs.img`, esparsa ou raw) ou deixar o initramfs formatar `userdata` e
-   extrair o rootfs.
-4. Reiniciar: ABL → `boot_b` (v2, DTB embutido, sem dtbo) → `UpdateDeviceTree`
-   preenche `/memory` → kernel mainline → initramfs → `switch_root` no rootfs
-   (`LABEL=devuan-rootfs`).
+## 3. Por que o formato v1 (gzip + DTB anexado) funciona
 
-## 6. Fontes
+No `BootLinux.c`, para `HeaderVersion <= 1`:
+- `UpdateKernelModeAndPkg` detecta o payload gzip (`is_gzip_package`);
+- `GZipPkgCheck` descomprime o payload em `KernelLoadAddr` e obtém `DtbOffset` (offset do
+  DTB anexado logo após o stream gzip);
+- `DTBImgCheckAndAppendDT` chama `LoadAndValidateDtboImg` → com `dtbo` zerado o magic
+  `0xd7b7ab1e` não confere → `FALSE` → caminho de **DTB anexado**:
+  `DeviceTreeAppended(ImageBuffer+kernel, KernelSize, DtbOffset, ...)`. O DTB mainline
+  não tem `qcom,board-id`/`qcom,pmic-id`; a checagem de compatibilidade falha e o código
+  cai no fallback de **DTB único**: `SingleDtHdr = ImageBuffer + DtbOffset`;
+  `fdt_check_header` confere; o código exige que **não haja outro FDT imediatamente após
+  o DTB** (`NextDtHdr`), o que é garantido pelo padding de página zerado do boot.img;
+  então copia o DTB para `DeviceTreeLoadAddr`.
+- `UpdateDeviceTree` funciona com o DTB mainline (o `FdtPathOffsetEx` aceita `/memory` sem
+  `@unidade`, atualiza `/memory@80000000` e `/chosen` com `bootargs`, `linux,initrd-start/end`,
+  `rng-seed`/`kaslr-seed`). O `UpdateFstabNode` retorna `NOT_FOUND` sem efeito (não há
+  `/firmware/android/fstab` no DTB mainline).
+- O ABL então salta para o kernel com `x0 = DeviceTreeLoadAddr`; o ramdisk (initramfs) é
+  copiado para `RamdiskLoadAddr`.
 
-- `Project-Aloha/mu_aloha_platforms`: `Platforms/QcomModulePkg/Application/LinuxLoader/LinuxLoader.c`,
-  `Library/BootLib/{BootLinux.c,LocateDeviceTree.c,UpdateDeviceTree.c,UpdateCmdLine.c,PartitionTableUpdate.c}`,
-  `Library/FastbootLib/FastbootCmds.c`, `Library/avb/VerifiedBoot.c`,
-  `Include/Library/LocateDeviceTree.h`.
-- Backups do aparelho: `build/backup/dtbo_b-stock.img` (tabela DTBO + fragmento
-  `qcom,bengal-cebu`), `build/backup/boot_b-stock.img` (header v2, DTB stock
-  319.775 bytes), `build/backup/boot_a-stock.img`, `build/backup/dtbo_a-stock.img`.
-- Testes no aparelho em 27/12/2026: `fastboot boot` stock OK; `fastboot boot`
-  custom + dtbo válido → volta ao fastboot em ~4 s; `dtbo_b` zerado +
-  `boot.img` U-Boot → U-Boot sobe e expõe fastboot (`USB download gadget`,
-  serial 1183543719); log do U-Boot obtido com `fastboot oem console` e pela tela
-  (`simple-framebuffer`).
+No aparelho, o cmdline final visto pelo kernel é:
+`console=null console=null loglevel=7 rootwait rw audit=0 quiet androidboot.* ... rootwait ro init=/init ...`.
+O ABL substitui nossos `console=` por `console=null` e acrescenta `quiet`; por isso o
+console serial `ttyMSM0` não recebe logs nesse caminho e o acesso é pelo console USB
+ACM (`ttyGS0`) e pelo fbcon/DRM. `rootwait rw audit=0` e o restante permanecem.
+
+O `boot.img` v1 é gerado por `mobile/scripts/build-bootimg.sh` (que usa
+`mkbootimg-v2.py --header_version 1` e monta `gzip(Image, mtime=0) + DTB`).
+
+## 4. ARMADILHA do slot A/B (importante para não “brickar” o boot)
+
+O ABL guarda o estado A/B nos **bits 48..55 dos atributos GPT** das entradas `boot_a` e
+`boot_b` (`GetActiveSlot`/`FindBootableSlot`):
+- bits 48–49: prioridade (0–3)
+- bit 50: `active`
+- bits 51–53: `retry_count` (0–7)
+- bit 54: `successful`
+- bit 55: `unbootable`
+
+O Android marcava o slot como `successful` via `bootctl` HAL. **No Linux nada faz isso.**
+Enquanto `successful=0`, cada boot normal decrementa o retry; depois de 7 boots o slot
+fica `unbootable` e o ABL:
+- tenta o slot alternativo (`boot_a`) — se `boot_a` foi apagado, mostra a tela vermelha
+  **“No valid operating system could be found. The device will not boot.”**;
+- se o outro slot tiver algo, cai no fastboot com “Boot Failed / No bootable A/B slot”.
+
+Foi exatamente o que aconteceu após vários reboots de teste. Correção definitiva:
+`mobile/scripts/mark-boot-successful.py` (executado como root no Linux) grava em `boot_b`:
+prioridade 3, `active=1`, `retry=7`, `successful=1`, `unbootable=0`, preservando os demais
+bits e atualizando as cópias primária e backup do GPT + CRCs. Com `successful=1`,
+`FindBootableSlot` não decrementa mais o retry (verificado: atributos inalterados após
+reboot). O `current-slot` continua `b`.
+
+Para recuperar um aparelho que já caiu na tela vermelha: desligar (Power), segurar
+Volume Baixo + Power até o fastboot do ABL, `fastboot --set-active=b` (zera retry para 7 e
+reativa o slot), reiniciar no Linux e rodar o script acima.
+
+## 5. vbmeta / AVB
+
+`LoadImageAndAuthVB2` sempre roda `avb_slot_verify` mesmo com bootloader desbloqueado.
+O resultado `VERIFICATION_ERROR` é tolerado (`ResultShouldContinue`), mas
+`INVALID_METADATA` **não é**. Portanto:
+- deixar `vbmeta_b` zerada/inválida quebra o boot;
+- a `vbmeta_b` stock do Android (LineageOS, com descritores de boot/dtbo/recovery/system)
+  funcionava por tolerância a erro de verificação, mas continha impressões digitais do Android;
+- a solução Linux-only é uma vbmeta válida e vazia:
+  `avbtool make_vbmeta_image --output vbmeta-linux-64k.img --flags 3 --padding_size 65536`
+  (`flags=3` desabilita verity/verification; sem descritores), gravada em `vbmeta_a`,
+  `vbmeta_b`, `vbmeta_system_a` e `vbmeta_system_b`. Validado: o ABL aceita e o Linux sobe.
+  `vbmeta_system_b` stock já não era uma imagem vbmeta válida (não usada).
+
+## 6. Limpeza definitiva do Android (dentro do Linux)
+
+O fastboot da Motorola bloqueia apagar `super`, `metadata`, `misc`, `recovery_*` e
+`userdata`. Rodando como root no Linux (initramfs ou Devuan), `blkdiscard` no eMMC
+funciona em todas:
+
+```bash
+for p in boot_a dtbo_a dtbo_b recovery_a recovery_b metadata misc super; do
+    blkdiscard -f /dev/disk/by-partlabel/$p
+done
+# userdata: rootfs ocupa os primeiros 4 GiB; descartar a cauda
+dev=/dev/disk/by-partlabel/userdata
+blkdiscard -f -o $((4*1024*1024*1024)) -l $(( $(blockdev --getsize64 $dev) - 4*1024*1024*1024 )) $dev
+```
+
+Depois gravar a vbmeta Linux nas quatro partições `vbmeta*`. Tudo isso está em
+`mobile/scripts/ondevice-wipe-android.sh` e `mobile/scripts/mark-boot-successful.py`.
+As partições de firmware/calibração (`modem_*`, `dsp_*`, `bluetooth_*`, `persist`,
+`fsg_*`, `modemst*`, `devinfo`, `abl_*`, `xbl_*`, etc.) **não** devem ser apagadas.
+
+## 7. Evidências
+
+- `docs/evidence/phone-abl-boot-dmesg.log` — boot completo pelo ABL: simpledrm, LCDB,
+  painel/DSI (`msm_dpu bound`), backlight AW99703, touch FocalTech (firmware 52.028 B →
+  PRAM, `chip id 0x86`, `fts_ts` como `input0`), GPU (a630_sqe + a610_zap), eMMC HS200,
+  ext4 `mmcblk0p77` montado, switch_root.
+- `docs/evidence/phone-phosh-live.png` — lock screen do Phosh capturado no aparelho.
+- Estado do aparelho em 28/12/2026 (conferido por SSH): `uname -r` =
+  `7.4.0-rc6-next-20261207-ge45bcbdcf3c7`, `phosh`/`phoc` rodando, `fts_ts` pronto,
+  `boot_b` GPT `0x107f000000000048` (prio 3, active, retry 7, successful),
+  `boot_a` `0x102a000000000048` (inativo), partições Android lendo zeros.
+
+## 8. Ferramentas relacionadas
+
+- `mobile/scripts/build-bootimg.sh` — gera o boot.img v1 correto.
+- `mobile/scripts/make-linux-vbmeta.sh` — gera `build/vbmeta-linux-64k.img`.
+- `mobile/scripts/ondevice-wipe-android.sh` — limpeza Linux-only no aparelho.
+- `mobile/scripts/mark-boot-successful.py` — marca `boot_b` successful no GPT.
+- `mobile/scripts/wipe-android.sh` — parte de fastboot (grava boot_b, zera dtbo, ativa slot).
+- `mobile/scripts/build-initramfs.sh` — inclui o firmware do touch no initramfs (o driver
+  embutido faz probe antes do `switch_root`; sem o firmware no initramfs o probe falha com
+  `-ENOENT`).

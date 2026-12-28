@@ -1,10 +1,66 @@
 # Instalação e testes
 
-## Modo A — Protótipo não destrutivo (chroot via adb) ✅ recomendado hoje
+## Modo B — Linux-only no armazenamento interno (estado atual, validado em 28/12/2026)
 
-Neste modo o Devuan Mobile roda **dentro do Android**, em um chroot em
-`/data/local/tmp/devuan`. Nenhuma partição do Android é regravada; o Android continua
-sendo o dono do display/DRM. Para remover, basta apagar a pasta.
+O aparelho está rodando **Devuan + Phosh direto do eMMC**, sem Android, com boot feito
+pelo ABL da Motorola no kernel mainline. O roteiro que foi executado neste aparelho:
+
+1. **Builds no host** (Docker arm64; ver `mobile/build.sh` para o rootfs):
+   ```bash
+   ./mobile/scripts/build-kernel.sh            # kernel 7.4.0-rc6 + patches DSBJ + LCDB=y
+   ./mobile/scripts/build-initramfs.sh         # initramfs busybox com firmware do touch
+   ./mobile/scripts/build-bootimg.sh           # boot.img v1: gzip(Image)+DTB anexado
+   ./mobile/scripts/make-rootfs-image.sh --sparse --size 4G \
+       --rootfs "$PWD/build/devuan-mobile-cebu-rootfs.tar.zst" \
+       --out "$PWD/build/devuan-mobile-cebu-rootfs.sparse.img"
+   ./mobile/scripts/make-linux-vbmeta.sh        # build/vbmeta-linux-64k.img
+   ```
+   Firmware proprietário necessário (não versionado):
+   `build/firmware/vendor/qcom/sm6115/Motorola/cebu/focaltech_ts_fw_dsbj.bin` (touch) e
+   `build/firmware/vendor/qcom/sm6115/Motorola/cebu/a610_zap.mbn` (GPU; squash de
+   `a610_zap.mdt` + `a610_zap.b00..b02` de `modem_b/image` com `pil-squasher`).
+   `build-initramfs.sh` e `make-rootfs-image.sh` copiam `build/firmware/vendor` para
+   `/lib/firmware`; o firmware do touch precisa estar no **initramfs** porque o driver
+   embutido faz probe antes do `switch_root`.
+2. **Fastboot do ABL** (Power + Volume Baixo): `./mobile/scripts/wipe-android.sh
+   --yes-wipe-android` grava `boot_b` (v1), zera `dtbo_a/b` e ativa o slot B.
+3. **Boot no initramfs** (sem rootfs ainda): o aparelho cria o gadget USB ACM+ECM
+   (`/dev/cu.usbmodem*` e interface de rede `cebu bring-up` no macOS, que ganha IP
+   `169.254.x.x/16`). No console USB, adicionar um IP 169.254 no `usb0` e transferir o
+   rootfs expandido por TCP+gzip:
+   ```sh
+   ip addr add 169.254.97.80/16 dev usb0
+   (nc -l -p 9000 | gzip -dc | dd of=/dev/mmcblk0p77 bs=1M)
+   ```
+   No host (Python `build/test/stream_sparse.py` expande a imagem sparse para raw):
+   ```bash
+   python3 stream_sparse.py devuan-mobile-cebu-rootfs.sparse.img | gzip -1 | \
+       python3 send_tcp.py 169.254.97.80 9000
+   ```
+   (A imagem sparse tem 4 GiB de sistema de arquivos; o rootfs fica nos primeiros 4 GiB
+   de `userdata`.)
+4. **Reiniciar** (o initramfs acha `LABEL=devuan-rootfs` e faz `switch_root`). Já no
+   Devuan, via console USB ou SSH (`devuan`/`devuan`):
+   ```bash
+   sudo ./ondevice-wipe-android.sh --vbmeta-linux vbmeta-linux-64k.img
+   sudo python3 mark-boot-successful.py
+   sudo reboot
+   ```
+   Isso descarta `boot_a`, `dtbo_*`, `recovery_*`, `metadata`, `misc`, `super` e a cauda
+   da `userdata`, grava a vbmeta Linux mínima e marca `boot_b` como *successful* no GPT
+   (sem isso o slot esgota as 7 tentativas e o aparelho para de bootar).
+5. Acesso: SSH pelo link-local IPv6 do `usb0` (`fe80::...%en8`) com usuário `devuan`
+   (senha `devuan`; root `toor`) ou console serial em `/dev/cu.usbmodem*`.
+
+Detalhes do porquê de cada decisão (v1 vs v2, dtbo, vbmeta, GPT A/B): `docs/ABL.md`.
+Estado atual e pendências: `docs/STATUS.md`.
+
+## Modo A — Protótipo histórico não destrutivo (chroot via adb; requer Android)
+
+Neste modo o Devuan Mobile rodava **dentro do Android**, em um chroot em
+`/data/local/tmp/devuan`. Nenhuma partição do Android era regravada; o Android continuava
+sendo o dono do display/DRM. Serve apenas como referência histórica — o Android não está
+mais instalado no aparelho.
 
 ### Requisitos
 

@@ -14,8 +14,16 @@ CONTAINER="devuan-mobile-initramfs-$$"
 mkdir -p "$ROOT/build"
 docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
 
+# Firmware proprietário (ex.: touch FocalTech) precisa estar disponível já no
+# initramfs, pois o driver embutido faz probe antes do switch_root para o rootfs.
+FW_MOUNT=()
+if [ -d "$ROOT/build/firmware/vendor" ] && [ -n "$(ls -A "$ROOT/build/firmware/vendor" 2>/dev/null)" ]; then
+    FW_MOUNT=(--mount "type=bind,source=$ROOT/build/firmware/vendor,target=/src/vendor-fw,readonly")
+fi
+
 docker create --name "$CONTAINER" --platform linux/arm64 \
     --mount "type=bind,source=$ROOT/mobile/initramfs/init,target=/src/init,readonly" \
+    ${FW_MOUNT[@]+"${FW_MOUNT[@]}"} \
     "$IMAGE" bash -eu -c '
 set -e
 export DEBIAN_FRONTEND=noninteractive
@@ -36,6 +44,10 @@ for a in $(/tmp/initramfs/bin/busybox --list); do
 done
 cp /src/init /tmp/initramfs/init
 chmod 755 /tmp/initramfs/init
+if [ -d /src/vendor-fw ] && [ -n "$(ls -A /src/vendor-fw 2>/dev/null)" ]; then
+    mkdir -p /tmp/initramfs/lib/firmware
+    cp -a /src/vendor-fw/. /tmp/initramfs/lib/firmware/
+fi
 echo "root::0:0:root:/root:/bin/sh" > /tmp/initramfs/etc/passwd
 echo "devuan-initramfs" > /tmp/initramfs/etc/hostname
 mkdir -p /out

@@ -44,6 +44,9 @@ if [ -z "$ART" ]; then
     done
 fi
 [ -n "$ART" ] && [ -f "$ART" ] || { echo "ERRO: rootfs tarball não encontrado (rode mobile/build.sh)" >&2; exit 1; }
+# docker --mount exige caminhos absolutos
+case "$ART" in /*) ;; *) ART="$(cd "$(dirname "$ART")" && pwd)/$(basename "$ART")" ;; esac
+case "$OUT" in /*) ;; *) OUT="$(cd "$(dirname "$OUT")" && pwd)/$(basename "$OUT")" ;; esac
 
 case "$ART" in
     *.tar.zst|*.tzst) DECOMP="zstd -dc" ;;

@@ -1,28 +1,42 @@
 # Trocar o Android pelo Devuan Mobile (Moto G9 Power, cebu)
 
+> **Atualização 28/12/2026 — leia primeiro `docs/ABL.md` e `docs/INSTALL.md`.**
+> O caminho validado no aparelho é o **boot.img v1** (`gzip(Image mainline)+DTB`
+> anexado, header_version 1, base `0x10000000`, os_version `0.0.0`), com `dtbo_a/b`
+> apagados, vbmeta Linux mínima e `boot_b` marcado *successful* no GPT. O boot.img **v2**
+> descrito em partes antigas deste documento **não sobe** neste ABL com dtbo apagado.
+> O procedimento real de instalação (transferência do rootfs pelo console USB/rede ECM
+> no initramfs, limpeza com `ondevice-wipe-android.sh`, `mark-boot-successful.py`) está
+> em `docs/INSTALL.md`/`docs/ABL.md`; as ferramentas `switch-os.sh` continuam úteis para
+> backups e inspeção, mas `test-boot`/`flash-rootfs-internal` refletem o modelo antigo
+> (v2/fastboot) e não devem ser usados como roteiro principal.
+
 Guia das ferramentas de troca de sistema criadas neste fork. **Leia a seção
 "Onde fica o rootfs" antes de gravar qualquer coisa.**
 
-## Visão geral
+## Visão geral (modelo validado em 28/12/2026)
 
 O boot do Devuan Mobile no aparelho usa:
 
-1. **`boot_b`** (partição de boot do slot ativo `_b`, 96 MiB): kernel mainline
-   `Image.gz` + DTB `sm6115-motorola-cebu-dsbj.dtb` + initramfs de bring-up,
-   empacotados com cabeçalho Android v2 (mesmo layout do boot stock).
+1. **`boot_b`** (partição de boot do slot ativo `_b`, 96 MiB): payload
+   `gzip(Image mainline) + DTB sm6115-motorola-cebu-dsbj.dtb` anexado e initramfs de
+   bring-up, empacotados com cabeçalho **v1** (`mobile/scripts/build-bootimg.sh`).
 2. **Rootfs Devuan** (ext4, rótulo `devuan-rootfs`): imagem de 4 GiB criada a
-   partir do rootfs do projeto, contendo Devuan Excalibur + Phosh 0.46 + driver
-   de touch firmware etc. O `/init` do initramfs procura
-   `LABEL=devuan-rootfs` (microSD ou `userdata`), monta em `/newroot` e faz
-   `switch_root /newroot /sbin/init`.
+   partir do rootfs do projeto, contendo Devuan Excalibur + Phosh 0.46 + firmware etc.,
+   gravada nos primeiros 4 GiB de `userdata`. O `/init` do initramfs procura
+   `LABEL=devuan-rootfs`, monta em `/newroot` e faz `switch_root /newroot /sbin/init`.
 3. **Initramfs** (embutido no boot.img): monta proc/sys/dev, cria um gadget USB
    composto **ACM** (console serial em `/dev/ttyGS0`, aparece no Mac como
-   `/dev/cu.usbmodem*`) + **ECM** (rede USB `usb0` em `192.168.7.1/24`),
-   exibe o diagnóstico no console de vídeo (`console=tty0`) e cai em shell se
-   não houver rootfs.
+   `/dev/cu.usbmodem*`) + **ECM** (rede USB `usb0` em `192.168.7.1/24`), inclui o
+   firmware do touch e faz `switch_root` se houver rootfs; senão cai em shell de
+   diagnóstico.
+4. **GPT do slot B**: atributos de `boot_b` com `successful=1` (senão o ABL esgota as
+   7 tentativas e para de bootar). `dtbo_a/b`, `boot_a`, `recovery_*`, `metadata`,
+   `misc`, `super` são descartados; `vbmeta_*` recebem uma vbmeta Linux mínima válida.
 
-O `boot_a` (outro slot) e o backup do `boot_b` original não são tocados, então
-há sempre como voltar ao Android.
+Os backups em `build/backup/` (`boot_b-stock.img`, `dtbo_*`, `vbmeta_*` em
+`build/backup/parts/`) permitem restaurar o Android antigo via fastboot, se necessário
+(com `dtbo_b` stock + `boot_b` stock). O backup do `boot_b` original está preservado.
 
 ## Ferramentas criadas
 

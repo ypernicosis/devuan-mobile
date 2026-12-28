@@ -8,33 +8,35 @@ versão **mobile touch screen do Devuan**, sem systemd, voltada ao
 - Base: **Devuan 6 Excalibur** (`arm64`, `sysvinit-core`, sem `systemd`)
 - Interface: **Phosh 0.46** (`phoc`, `phosh`, `phosh-osk-stub`, `squeekboard`, `phrog`) + apps GNOME adaptativos
 - Overlay do aparelho: `extra/motorola-cebu/` (sessão, init.d, phoc.ini 720×1640, polkit, fontes, motd)
-- Board arm-sdk: `boards/motorola-cebu.sh` (experimental; compilação de kernel/boot ainda não testada em boot real)
+- Board arm-sdk: `boards/motorola-cebu.sh` (validado em boot real no aparelho — ver `docs/STATUS.md`)
 - Toolchain nova e reproduzível: `mobile/` (Docker `linux/arm64` + `debootstrap` + overlay + empacotamento)
-- Teste no aparelho **sem flash e sem apagar dados**: `mobile/scripts/chroot-*.sh` (chroot via `adb`)
+- Protótipo histórico **sem flash**: `mobile/scripts/chroot-*.sh` (chroot via `adb`, só funciona com Android/LineageOS ainda instalado)
 
-> **Status honesto (27/12/2026):** o *userspace* mobile (rootfs Devuan Excalibur + Phosh)
-> está construído e **rodando dentro do Moto G9 Power** via chroot não destrutivo — veja
-> [docs/evidence/phone-chroot-phosh-headless.png](docs/evidence/phone-chroot-phosh-headless.png).
-> Para a troca de OS, o fork agora traz uma **série de patches mainline** para a variante
-> **DSBJ FocalTech FT8006S** (driver de painel DRM, DTS e driver SPI de touch com download
-> de firmware) em [`kernel/cebu-dsbj/`](kernel/cebu-dsbj/README.md), além do initramfs de
-> bring-up (console USB ACM/ECM + fbcon) e das ferramentas de boot/gravação
-> (`docs/SWITCH-OS.md`). Os drivers novos **compilam** (kernel 7.4.0-rc6 + DTB gerados),
-> mas o **primeiro boot em hardware ainda não foi validado**. Escolha do armazenamento do
-> rootfs: microSD (não apaga o Android) ou `userdata` interno (apaga os dados do Android)
-> — veja [docs/SWITCH-OS.md](docs/SWITCH-OS.md).
+> **Status (28/12/2026): Linux-only funcionando no aparelho.** O Android foi removido do
+> armazenamento interno e o Moto G9 Power inicia **direto pelo ABL da Motorola no kernel
+> Linux mainline** (sem U-Boot, sem Android), montando o rootfs **Devuan 6 Excalibur +
+> Phosh 0.46** em `userdata`. Funcionam no aparelho: **painel FT8006S (DRM/DSI) +
+> backlight AW99703, touch FocalTech FT8006S_AA por SPI (driver mainline com download de
+> firmware), GPU Adreno 610 (zap shader + SQE), USB ACM (console) + ECM (rede/SSH), eMMC
+> e rootfs interno**. Evidências: [docs/evidence/phone-phosh-live.png](docs/evidence/phone-phosh-live.png)
+> e [docs/evidence/phone-abl-boot-dmesg.log](docs/evidence/phone-abl-boot-dmesg.log).
+> O caminho de boot validado é o **boot.img v1** (`gzip(Image)+DTB` anexado, `dtbo`
+> apagado, vbmeta Linux mínima, slot `b` marcado *successful* no GPT) — detalhes em
+> [docs/ABL.md](docs/ABL.md). Wi-Fi/BT, modem/telefonia, áudio, câmera e sensores ainda
+> estão pendentes ([docs/STATUS.md](docs/STATUS.md)).
 
-## O que já funciona (verificado)
+## O que já funciona (verificado no aparelho)
 
 | Item | Estado | Evidência |
 |---|---|---|
-| Rootfs Devuan Excalibur 6 arm64 sem systemd | ✅ construído por script | `mobile/build.sh`, `build/SHA256SUMS`, `mobile/packages/rootfs.manifest` |
-| Phosh 0.46 (Phoc + Phosh + OSK + gsd) | ✅ roda no aparelho (chroot, headless/pixman) | `docs/evidence/phone-chroot-phosh-headless.png` (720×1640) |
-| Sessão própria sem `gnome-session`/systemd | ✅ `devuan-mobile-session` + `init.d/devuan-mobile-phosh` | `extra/motorola-cebu/usr/local/bin/devuan-mobile-session` |
-| Touchscreen `fts_ts` reconhecido | ✅ (ver relatório de testes) | `docs/evidence/touch-test.log` |
-| DRM/DSI no kernel Android 4.19 | ⚠️ limitação | `msm_drm` não suporta *dumb buffers* → Phoc/Weston diretos falham; SurfaceFlinger detém o DRM master |
-| Kernel mainline DSBJ (painel FT8006S + touch `fts_ts`) | 🧪 compila; não testado em hardware | `kernel/cebu-dsbj/*.patch`, `build/kernel/Image.gz`, `sm6115-motorola-cebu-dsbj.dtb` |
-| Troca de OS (boot.img v2, initramfs ACM/ECM, imagem ext4, fastboot) | 🧰 ferramentas prontas | `mobile/scripts/{build-kernel,build-initramfs,build-bootimg,make-rootfs-image,switch-os}.sh`, `docs/SWITCH-OS.md` |
+| Boot direto pelo ABL no kernel mainline (Linux-only, sem Android/U-Boot) | ✅ | `docs/ABL.md`, `docs/evidence/phone-abl-boot-dmesg.log` |
+| Rootfs Devuan Excalibur 6 arm64 sem systemd em `userdata` (4 GiB ext4) | ✅ | `mounted filesystem ... mmcblk0p77`, login/SSH |
+| Phosh 0.46 (Phoc + Phosh + OSK + gsd) na tela real, com GPU Adreno 610 | ✅ | `docs/evidence/phone-phosh-live.png` (720×1640, `grim` no aparelho) |
+| Painel FocalTech FT8006S + backlight AW99703 + regulador LCDB | ✅ | `kernel/cebu-dsbj/000{1,2,3}`, dmesg `Initialized msm`, `fb0: msmdrmfb`, `aw99703-backlight` |
+| Touchscreen FocalTech FT8006S_AA SPI | ✅ toque funcionando na UI | `kernel/cebu-dsbj/0004` (SPI **v1.1.1**), dmesg `FocalTech FT8006S_AA touchscreen ready`, `input: fts_ts` |
+| Console USB ACM + rede USB ECM (SSH/transferência) | ✅ | `ttyGS0` (`/dev/cu.usbmodem*`), `usb0` `192.168.7.1/24`, SSH por IPv6 link-local |
+| Remoção completa do Android + slot A/B persistente | ✅ | `super`, `metadata`, `misc`, `recovery_*`, `boot_a`, `dtbo_*` descartados; vbmeta Linux mínima; `boot_b` GPT *successful* (`mark-boot-successful.py`) |
+| Wi-Fi/BT, modem/telefonia, áudio, câmera, sensores | ⏳ | firmware/calibração preservados; falta portar remoteproc/ALSA/SSC e userspace |
 
 Matriz completa: [docs/STATUS.md](docs/STATUS.md).
 
@@ -87,28 +89,39 @@ Requer `adb` autorizado e `adb root` funcional (LineageOS 23 `userdebug`). Tudo 
 ./mobile/scripts/chroot-remove.sh
 ```
 
-## Trocar o Android pelo Devuan Mobile
+## Trocar o Android pelo Devuan Mobile (Linux-only, caminho validado)
 
-Ferramentas e roteiro completo em [docs/SWITCH-OS.md](docs/SWITCH-OS.md):
+Roteiro detalhado em [docs/ABL.md](docs/ABL.md), [docs/INSTALL.md](docs/INSTALL.md) e
+[docs/SWITCH-OS.md](docs/SWITCH-OS.md). Resumo das ferramentas:
 
 ```bash
-./mobile/scripts/extract-vendor-firmware.sh   # firmware do touch extraído do próprio aparelho
 ./mobile/scripts/build-kernel.sh              # kernel mainline + patches DSBJ (Docker arm64)
-./mobile/scripts/build-bootimg.sh             # boot.img v2 (kernel + DTB + initramfs ACM/ECM)
-./mobile/scripts/make-rootfs-image.sh         # imagem ext4 4 GiB (rótulo devuan-rootfs)
-./mobile/scripts/switch-os.sh backup          # backup de boot_a/boot_b em build/backup/
-./mobile/scripts/switch-os.sh test-boot       # fastboot boot (não grava nada)
-./mobile/scripts/switch-os.sh flash-kernel    # grava boot_b (rollback: switch-os.sh rollback)
+./mobile/scripts/extract-vendor-firmware.sh   # firmware do touch; a610_zap.mbn via pil-squasher do modem_b
+./mobile/scripts/build-initramfs.sh           # initramfs (inclui firmware do touch; ACM+ECM)
+./mobile/scripts/build-bootimg.sh             # boot.img v1 Linux-only (gzip(Image)+DTB anexado)
+./mobile/scripts/make-rootfs-image.sh --sparse # rootfs ext4 4 GiB (rótulo devuan-rootfs)
+./mobile/scripts/make-linux-vbmeta.sh         # vbmeta mínima Linux (64 KiB)
+
+# no fastboot do ABL (grava boot_b v1, zera dtbo_a/b, ativa slot b):
+./mobile/scripts/wipe-android.sh --yes-wipe-android
+
+# já no Linux (root, pelo console USB ou SSH): transferir/gravar rootfs em userdata e então:
+./mobile/scripts/ondevice-wipe-android.sh --vbmeta-linux build/vbmeta-linux-64k.img
+python3 ./mobile/scripts/mark-boot-successful.py
 ```
 
-O rootfs pode ficar em um **microSD** (não apaga o Android) ou no **`userdata` interno**
-(apaga os dados do Android; exige `--erase-userdata`). O `/data` atual do Android usa
-criptografia de metadados (dm-default-key) e não é legível pelo kernel mainline.
+> **Não use boot.img v2 com DTB na seção dtb neste aparelho com dtbo apagado**: o ABL da
+> Motorola não inicia (nem a imagem stock v2 sobe sem dtbo válido). O formato v1 com
+> `Image.gz + DTB` anexado é o que funciona direto pelo ABL — veja `docs/ABL.md`.
+>
+> **Não deixe `vbmeta_b` zerada** (o ABL retorna `INVALID_METADATA` e recusa o boot);
+> use a vbmeta Linux mínima. E rode `mark-boot-successful.py`: sem isso o slot `b` esgota
+> as 7 tentativas e o celular para de bootar (tela vermelha “No valid operating system”).
 
 ## Estrutura do repositório
 
 ```
-boards/motorola-cebu.sh        # board arm-sdk (kernel mainline + boot.img v2 cebu)
+boards/motorola-cebu.sh        # board arm-sdk (kernel mainline + boot.img v1 Linux-only cebu)
 boards/kernel-configs/cebu.fragment  # fragmento de config do kernel SM6115/DSBJ
 extra/motorola-cebu/           # overlay do rootfs (sessão, init.d, phoc.ini, polkit, motd…)
 kernel/cebu-dsbj/              # patches mainline: painel FT8006S, DTS DSBJ, touch FTS SPI
@@ -116,7 +129,7 @@ mobile/
   initramfs/init               # initramfs de bring-up: USB ACM/ECM, fbcon, busca do rootfs
   scripts/build-kernel.sh      # compila kernel + DTB no Docker (volume devuan-mobile-kernel)
   scripts/build-initramfs.sh   # monta o initramfs busybox
-  scripts/build-bootimg.sh     # empacota boot.img v2 (mkbootimg-v2.py)
+  scripts/build-bootimg.sh     # empacota boot.img v1 Linux-only (gzip(Image)+DTB, mkbootimg-v2.py)
   scripts/make-rootfs-image.sh # imagem ext4 do rootfs (microSD ou userdata)
   scripts/switch-os.sh         # backup/test-boot/flash-kernel/flash-rootfs-internal/rollback
   scripts/extract-vendor-firmware.sh  # extrai firmware do touch do /vendor/firmware via adb

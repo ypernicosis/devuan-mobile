@@ -1,36 +1,41 @@
 # Evidências — Moto G9 Power (`cebu`, XT2091-4)
 
-Tudo aqui foi coletado no **aparelho físico** conectado por USB em **27/12/2026**
-(LineageOS 23.0 / Android 16 `userdebug`, `adb root`, kernel 4.19.325), rodando o rootfs
-Devuan Mobile final (1012 pacotes, `devuan-mobile-cebu-rootfs.tar.gz` sha256
-`2c41c5be…c0d1b`). Nada foi gravado em partições do Android: o protótipo vive em
-`/data/local/tmp/devuan`.
+Coletadas no **aparelho físico** conectado por USB. Há dois conjuntos:
 
-| Arquivo | O que prova | Como reproduzir |
-|---|---|---|
-| `phone-chroot-phosh-headless.png` | **Phosh 0.46 rodando no celular**: tela de bloqueio 720×1640 com relógio (18:23), data "Sunday, December 27" e "Slide up to unlock" | `./mobile/scripts/chroot-run-phosh-headless.sh` |
-| `phosh-headless-run.log` | Saída do comando acima: `Phosh ready after 2.69s`, screenshot 720×1640 gerado no aparelho | idem |
-| `touch-test.log` | **Touchscreen `fts_ts` funcional**: `getevent -lp` (capacidades), `evtest` no chroot (eventos crus `ABS_MT_*`/`BTN_TOUCH`) e `libinput debug-events` (mesma pilha do Phoc) decodificando `TOUCH_DOWN` → `TOUCH_MOTION` → `TOUCH_UP` | `./mobile/scripts/phone-touch-test.sh` |
-| `device-info.log` | Identidade do aparelho, build, kernel/cmdline (painel `qcom,mdss_dsi_ft8006s_dsbj_video`), tela 720×1640 @ 280 dpi, partições A/B, DRM (`card0-DSI-1 connected 720x1640x60`, sem `/dev/fb*`), `fts_ts` | comandos `adb shell` listados no próprio arquivo |
-| `boot_b-stock-header.txt` | Cabeçalho do `boot_b` stock (header v2, page 4096, kernel/ramdisk/dtb sizes e endereços, os_version 16.0.0 patch 2026-01) + sha256 do dump | `python3 mobile/scripts/bootimg-info.py boot_b-stock.img` |
+## 1. Linux-only com boot direto pelo ABL (28/12/2026)
 
-## Hashes (sha256)
+Android removido do armazenamento interno; o celular inicia pelo ABL da Motorola no kernel
+mainline (7.4.0-rc6-next + patches DSBJ), com rootfs Devuan 6 Excalibur + Phosh 0.46 em
+`userdata`, display/backlight/touch/GPU funcionando e acesso por USB ACM+ECM/SSH.
 
-```
-9abed62c76b194a18a09bd1184e1a97967cc633ac3552b9c625fdfc0b9d8b215  boot_b-stock-header.txt
-c258a501c9bbdd1121bdc3bf957b3b8ed10deb3250174c0e11797a8144b3189d  device-info.log
-f55eea428d7d3d6b82259aff77fb915215eb5f7bec34c2c846e2afe3d39aa701  phone-chroot-phosh-headless.png
-df67ff0282c0dd8319d474281d78e99617d66876b89f336c6335c123cc46b1cc  phosh-headless-run.log
-dc3334b7aebbd2330934161eea7641fb995f58d3a3f00abd92f4e1e703dc5cda  touch-test.log
-```
+| Arquivo | O que prova |
+|---|---|
+| `phone-phosh-live.png` | **Phosh na tela real do painel** (720×1640): lock screen com relógio, data, ícone de bateria e “Slide up to unlock”, capturado no próprio aparelho com `grim` no Wayland (`WAYLAND_DISPLAY=wayland-0`, sessão `devuan-mobile-phosh` com GPU Adreno 610, sem `WLR_RENDERER=pixman`) |
+| `phone-abl-boot-dmesg.log` | `dmesg` completo do boot pelo ABL: `simpledrm`/fbcon inicial, LCDB, `msm_dpu ... bound 5e94000.dsi`, `Initialized msm`, `fb0: msmdrmfb`, backlight `aw99703`, touch `focaltech-ft8006s-ts` baixando firmware (131.072 B → 52.028 B PRAM, chip id 0x86) e registrando `fts_ts`, `mmc0: new HS200 MMC card`, ext4 `mmcblk0p77` montado em `/newroot`, `switch_root`; GPU `a630_sqe.fw` carregado e **sem** `adreno_load_gpu ... failed` (zap `a610_zap.mbn` presente) |
+| `phone-linux-only-gpt.txt` | Atributos GPT após o boot: `boot_a` inativo (prio 2, active 0, succ 0) e `boot_b` ativo e *successful* (prio 3, active 1, retry 7, succ 1, unboot 0) — o ABL não decrementa mais o retry |
 
-## Limitações que estas evidências NÃO superam
+Complementos fora de `docs/evidence/` (em `build/`, ignorado pelo git):
+`build/devuan-mobile-cebu-boot.img` (sha256 `fb1d007b…c4514`), `build/kernel/*`,
+`build/backup/parts/{vbmeta_*,misc,boot_a,devinfo,gpt_before_success.tar}` e a imagem
+`build/devuan-mobile-cebu-rootfs.sparse.img`.
 
-- A UI Phosh foi executada com `WLR_BACKENDS=headless` + `WLR_RENDERER=pixman`; a imagem
-  não apareceu na tela física do celular (o `msm_drm` do kernel Android 4.19 não suporta
-  dumb buffers/KMS e o `SurfaceFlinger` detém o DRM master).
-- O toque foi comprovado no nível do kernel/evdev/libinput; **não** foi possível dirigir a
-  sessão Phosh com o toque no chroot porque o backend `libinput` do wlroots exige um VT
-  (`/dev/tty0`), inexistente no Android (detalhes em `docs/STATUS.md`).
-- O boot direto do Devuan (sem Android) exige o port mainline do painel DSBJ FocalTech
-  FT8006S e do touch `fts_ts`; veja `docs/RESEARCH.md`.
+## 2. Protótipo histórico em chroot no Android (27/12/2026)
+
+Coletado com LineageOS 23.0 / Android 16 `userdebug` (kernel 4.19.325), rootfs Devuan
+Mobile em `/data/local/tmp/devuan` (chroot não destrutivo). O Android não está mais
+instalado no aparelho; serve como registro do protótipo.
+
+| Arquivo | O que prova |
+|---|---|
+| `phone-chroot-phosh-headless.png` | Phosh 0.46 em `WLR_BACKENDS=headless` + `pixman` (screenshot 720×1640, sem display físico) |
+| `phosh-headless-run.log` | `Phosh ready after 2.69s`, screenshot gerado no aparelho |
+| `touch-test.log` | `fts_ts` no kernel Android: `getevent -lp`, `evtest` no chroot e `libinput debug-events` (`TOUCH_DOWN/MOTION/UP`) |
+| `device-info.log` | Identidade do aparelho, cmdline do Android (`qcom,mdss_dsi_ft8006s_dsbj_video`), partições A/B, DRM do Android |
+| `boot_b-stock-header.txt` | Cabeçalho do `boot_b` stock (v2) e sha256 do dump |
+
+## Limitações das evidências antigas (chroot)
+
+- A UI Phosh rodava headless/pixman; não aparecia no painel físico porque o `msm_drm` do
+  kernel Android 4.19 não suporta dumb buffers/KMS e o SurfaceFlinger detinha o DRM master.
+- O toque era comprovado em evdev/libinput, mas não dirigia a sessão Phosh no chroot
+  (faltava VT). Isso foi superado no boot mainline (evidência do conjunto 1).

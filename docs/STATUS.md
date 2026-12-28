@@ -1,79 +1,67 @@
-# Estado do projeto — 27/12/2026
+# Estado do projeto — 28/12/2026
 
 Resumo honesto do que está pronto, do que foi verificado no aparelho e do que ainda falta.
 Aparelho alvo: **Motorola Moto G9 Power XT2091-4** (`cebu`, SM6115/Snapdragon 662, Adreno 610,
-4 GB RAM, 128 GB, tela 720×1640 @ 280 dpi, LineageOS 23.0 / Android 16 `userdebug`).
+4 GB RAM, 128 GB eMMC, tela 720×1640 @ 280 dpi).
+
+> **Situação atual: Linux-only funcionando no aparelho.** O Android foi removido do
+> armazenamento interno (partições de sistema/dados descartadas via `blkdiscard`) e o
+> celular inicia **direto pelo ABL da Motorola no kernel Linux mainline**, que monta o
+> rootfs **Devuan 6 Excalibur + Phosh 0.46** em `userdata` e sobe a sessão gráfica com
+> **display, backlight, touch e GPU Adreno 610 funcionando**. Sem U-Boot e sem Android.
 
 ## Matriz de suporte
 
 | Camada | Estado | Observação / evidência |
 |---|---|---|
-| Fork `ypernicosis/devuan-mobile` de `devuan/arm-sdk` | ✅ | rede de forks preservada; board `boards/motorola-cebu.sh` adicionado |
-| Rootfs Devuan 6 Excalibur arm64 | ✅ | `mobile/build.sh` → `devuan-mobile-cebu-rootfs.tar.zst`/`.tar.gz` + `SHA256SUMS` |
-| Sem systemd | ✅ | `sysvinit-core` + `eudev` + `elogind` + `seatd`; `build-rootfs.sh` falha se `systemd` for instalado; manifesto em `mobile/packages/rootfs.manifest` |
-| Phosh 0.46 (phoc 0.46, phosh-osk-stub, squeekboard, phrog) | ✅ | lock screen capturada no aparelho: `docs/evidence/phone-chroot-phosh-headless.png` (720×1640) |
-| Sessão própria sem `gnome-session` | ✅ | `extra/motorola-cebu/usr/local/bin/devuan-mobile-session` + `/etc/init.d/devuan-mobile-phosh` |
-| Chroot não destrutivo no aparelho | ✅ | `mobile/scripts/chroot-{install,enter}.sh`, `lib-phone.sh`; rootfs em `/data/local/tmp/devuan` |
-| Touchscreen FocalTech `fts_ts` | ✅ (evdev + libinput no chroot) | `docs/evidence/touch-test.log`: `evtest` e `libinput debug-events` decodificam `TOUCH_DOWN/MOTION/UP` com 10 slots, `INPUT_PROP_DIRECT`, 0..720 × 0..1640 |
-| Display no chroot (kernel Android 4.19) | ⚠️ bloqueado | `msm_drm` do LineageOS 4.19 não anuncia `DRM_CAP_DUMB_BUFFER`; `SurfaceFlinger` é dono do DRM master; não há `/dev/tty0`/VT. Phoc/Weston diretos falham ("not a KMS device") e `WLR_BACKENDS=headless,libinput` com `LIBSEAT_BACKEND=builtin` falha em `libseat: Could not open terminal for VT 0`. Por isso a UI é testada em `WLR_BACKENDS=headless` + `WLR_RENDERER=pixman` (sem input ao vivo; o toque é validado separadamente com `evtest`/`libinput debug-events`) |
-| Renderização por software (pixman) no aparelho | ✅ | screenshot gerado no próprio celular com `grim` |
-| Wi-Fi/BT/GPU/áudio/câmera/telefonia | ⏳ | firmware incluído no rootfs (`firmware-qcom-soc`, `firmware-misc-nonfree`), mas depende de kernel mainline + userspace de modem; no chroot Android os drivers são os do Android |
-| Kernel mainline do `cebu` | ⚠️ parcial upstream | `valpackett/linux-qclaptops` (`uwu-next`, base `b97bcfe6f`, Linux 7.4.0-rc6) só tem DTS/driver para a variante **Tianma** (painel Novatek NT36525B + touch Novatek SPI) |
-| Patches DSBJ: painel FocalTech **FT8006S** | 🧪 compila; não testado em hardware | `kernel/cebu-dsbj/000{1,2,3}-*.patch` (binding, driver DRM com a sequência de 114 comandos da DTSI downstream, DTS `sm6115-motorola-cebu-dsbj.dts`) |
-| Patches DSBJ: touch FocalTech **FT8006S_AA SPI** | 🧪 compila; não testado em hardware | `kernel/cebu-dsbj/0004-*.patch` (porta do driver downstream `focaltech_0flash_mmi`: protocolo SPI v1.1, download do firmware `focaltech_ts_fw_dsbj.bin` para PRAM + ECC, reporte MT-B de 10 toques) |
-| Kernel/DTB/initramfs/boot.img v2 | ✅ gerados | `mobile/scripts/{build-kernel,build-initramfs,build-bootimg}.sh`, `mkbootimg-v2.py` (validado contra o `boot_b` stock) |
-| Imagem rootfs ext4 (`devuan-rootfs`) e initramfs ACM/ECM | ✅ ferramentas prontas | `make-rootfs-image.sh`, `mobile/initramfs/init` (console USB ACM + rede ECM + fbcon + switch_root) |
-| Boot completo / flash | ⏳ primeiro teste pendente | ferramentas em `mobile/scripts/switch-os.sh` e roteiro em `docs/SWITCH-OS.md`; armazenamento do rootfs: microSD (não apaga Android) ou `userdata` (apaga dados; `/data` atual é criptografado com dm-default-key) |
+| Fork `ypernicosis/devuan-mobile` de `devuan/arm-sdk` | ✅ | board `boards/motorola-cebu.sh`; `master` com commits do perfil cebu |
+| Rootfs Devuan 6 Excalibur arm64, sem systemd | ✅ | `sysvinit-core` + `eudev` + `elogind` + `seatd`; `mobile/packages/rootfs.manifest` |
+| Phosh 0.46 (phoc, phosh, phosh-osk-stub, gsd-*, greetd) | ✅ rodando no painel real | `docs/evidence/phone-phosh-live.png` (720×1640, capturado no próprio aparelho com `grim`); sessão via `extra/motorola-cebu/usr/local/bin/devuan-mobile-session` + `/etc/init.d/devuan-mobile-phosh` |
+| Boot direto pelo ABL (Linux-only) | ✅ | `boot_b` com **boot.img v1** (`gzip(Image mainline) + DTB anexado`), `dtbo_a/b` apagados, `vbmeta_*` mínimas Linux, `boot_b` marcado *successful* no GPT — ver `docs/ABL.md` e `docs/evidence/phone-abl-boot-dmesg.log` |
+| Kernel mainline 7.4.0-rc6 (`valpackett/linux-qclaptops`, base `b97bcfe6f` + patches DSBJ) | ✅ | `build/kernel/{Image,Image.gz,kernel.config,sm6115-motorola-cebu-dsbj.dtb}`; `uname -r` = `7.4.0-rc6-next-20261207-...-aarch64` |
+| Painel FocalTech **FT8006S** (DSBJ) via DRM/DSI + backlight AW99703 | ✅ | `kernel/cebu-dsbj/000{1,2,3}`; dmesg: `msm_dpu ... bound 5e94000.dsi`, `Initialized msm`, `fb0: msmdrmfb`; backlight `aw99703-backlight` (2047); lock screen visível no painel; LCDB (`pmi632_lcdb_ldo/ncp`) habilitado (`CONFIG_REGULATOR_QCOM_LCDB=y`) |
+| Console cedo em framebuffer (`simpledrm` no framebuffer do bootloader) | ✅ | `simpledrm ... chosen:framebuffer@5c000000`, `Console: switching to colour frame buffer device 90x102` |
+| Touchscreen FocalTech **FT8006S_AA SPI** mainline | ✅ | `kernel/cebu-dsbj/0004`: protocolo **SPI v1.1.1** (o mesmo da downstream), MISO do SPI0 com pull-up, pino 66 reset / 67 IRQ, firmware `focaltech_ts_fw_dsbj.bin` no initramfs e em `/lib/firmware`; dmesg: `downloading 52028 bytes of firmware to PRAM`, `firmware running`, `FocalTech FT8006S_AA touchscreen ready`, `input: fts_ts ... input0`; toque confirmado pelo usuário na tela do Phosh |
+| GPU Adreno 610 (zap shader + SQE) | ✅ | `a610_zap.mbn` (14.384 B, squash via `pil-squasher` de `a610_zap.mdt` + `a610_zap.b00..b02` extraídos de `modem_b`) em `/lib/firmware/qcom/sm6115/Motorola/cebu/` + `qcom/a630_sqe.fw`; dmesg sem erro de `adreno_load_gpu`; Phoc/Phosh rodando com renderização GL (sem `WLR_RENDERER=pixman`) |
+| USB gadget ACM + ECM | ✅ | `ttyGS0` (`/dev/cu.usbmodem*` no macOS) + `usb0` (`192.168.7.1/24`; o macOS reconhece como interface `cebu bring-up` e atribui `169.254.x.x/16`) |
+| SSH e console no Devuan bootado | ✅ | getty em `ttyGS0` e `sshd`; login `devuan`/`devuan` (root `toor`); SSH por IPv6 link-local (`fe80::...%en8`) via USB; rede USB também serve para transferir arquivos (`scp`/stream) |
+| eMMC HS200 e rootfs interno | ✅ | `mmc0: new HS200 MMC card`, `mmcblk0` 116 GiB; `userdata` = ext4 4 GiB `LABEL=devuan-rootfs` (rootfs ocupa os primeiros 4 GiB; cauda descartada) |
+| Remoção completa do Android | ✅ | `boot_a`, `dtbo_a`, `dtbo_b`, `recovery_a/b`, `metadata`, `misc`, `super` descartados (`blkdiscard`, leitura retorna zeros); cauda da `userdata` descartada; `vbmeta_a/b` e `vbmeta_system_a/b` substituídas por vbmeta mínima válida (sem descritores Android); partições de firmware/calibração preservadas (`modem_a/b`, `dsp_*`, `bluetooth_*`, `persist`, `fsg`, `modemst*`, `devinfo`, `abl/xbl/tz/hyp/...`) |
+| Slot A/B sem esgotar tentativas | ✅ | atributos GPT de `boot_b`: prioridade 3, active, retry 7, successful, não-unbootable; conferido após reboot (não decrementa); script `mobile/scripts/mark-boot-successful.py` |
+| Wi-Fi / Bluetooth (WCN3990) | ⏳ | ainda não iniciado; requer firmware (`wlanmdsp.mbn` etc. em `modem_b/image`), remoteproc MPSS/GLINK e userspace (`rmtfs`, `tqftpserv`, `pd-mapper`, `iwd`/NetworkManager) |
+| Modem / telefonia / áudio / câmera / sensores | ⏳ | firmware/calibração preservados nas partições (`modem_b/image` tem 181 arquivos, `adsp.mdt`, `modem.mdt`, etc.); falta portar remoteproc/APR/ALSA e SSC |
+| Suspensão / carga / bateria | ⏳ | sem driver de suspensão nem controle de carga; o aparelho carrega no padrão do PMIC (não testado a fundo) |
 
-## O que foi verificado no aparelho (evidências)
+## Evidências no repositório
 
-1. **Phosh rodando no Moto G9 Power** — `docs/evidence/phone-chroot-phosh-headless.png`
-   (720×1640; tela de bloqueio do Phosh com relógio, data e "Slide up to unlock").
-   Gerado pelo script `mobile/scripts/chroot-run-phosh-headless.sh` a partir da sessão
-   `devuan-mobile-session` (phoc + phosh + phosh-osk-stub + gsd-*), sem `gnome-session`.
-2. **Touchscreen `fts_ts`** — `docs/evidence/touch-test.log`:
-   - Android `getevent -lp /dev/input/event2`: `fts_ts`, `INPUT_PROP_DIRECT`, `BTN_TOUCH`,
-     `ABS_MT_SLOT` 0..9, `ABS_MT_TOUCH_MAJOR` 0..255, `ABS_MT_POSITION_X` 0..720,
-     `ABS_MT_POSITION_Y` 0..1640, `ABS_MT_TRACKING_ID` 0..65535, `ABS_MT_PRESSURE` 0..255.
-   - Dentro do chroot Devuan: `evtest /dev/input/event2` recebe os eventos do toque
-     injetado via `sendevent` (mesmo caminho do toque físico).
-   - Com `udevd`/`eudev` ativo no chroot: `libinput debug-events --device /dev/input/event2`
-     reconhece `DEVICE_ADDED fts_ts seat0 ... cap:t ntouches 10` e decodifica
-     `TOUCH_DOWN` → `TOUCH_MOTION` → `TOUCH_UP`. É a mesma pilha (`libinput`) usada pelo
-     Phoc/Phosh.
-   - Observação: no kernel Android 4.19 o libinput mostra `+4294967.295s` no primeiro
-     evento por diferença de relógio dos timestamps do evdev; inofensivo no protótipo e
-     não ocorre em kernel mainline. O dispositivo não informa resolução física (mm), então
-     as coordenadas aparecem como mm aproximados; o mapeamento para a tela é feito pelo
-     tamanho lógico 360×820 (escala 2).
-3. **Cabeçalho do `boot_b` stock** — `.cache/bootinfo/boot_b-stock.img` (100.663.296 bytes)
-   analisado; valores replicados em `boards/motorola-cebu.sh` e `docs/RESEARCH.md`.
+- `docs/evidence/phone-phosh-live.png` — screenshot real do Phosh 720×1640 capturado no
+  aparelho (lock screen, rodando com kernel mainline + DRM + touch + GPU).
+- `docs/evidence/phone-abl-boot-dmesg.log` — `dmesg` completo de um boot direto pelo ABL
+  (initramfs → LCDB/DRM/DSI, backlight, touch com firmware, eMMC, GPU, ext4 rootfs).
+- `docs/evidence/phone-chroot-phosh-headless.png` — evidência histórica do protótipo chroot.
+- `docs/evidence/touch-test.log` — evidência histórica do touch no kernel Android.
 
-## Limitações conhecidas do protótipo chroot
+Dados de identificação do aparelho: serial `0072096590`, slot ativo `_b`, bootloader
+`MBM-3.0-cebu_retail-5a987d919e9-221115`, GPU `a610`, painel DSBJ FT8006S.
 
-- **Sem display físico nem toque ao vivo na UI:** a UI Phosh só pode ser vista hoje via
-  screenshot (`grim`), não na tela do celular, porque o kernel Android não permite KMS/dumb
-  buffers nem VT. Pela mesma razão (falta de VT), o backend `libinput` do wlroots não inicia
-  no chroot; o toque é comprovado com `evtest` e `libinput debug-events` (mesma biblioteca
-  que o Phoc usa). Em kernel mainline com DRM/VT isso deixa de ser limitação.
-- **Rede:** dentro do chroot não há DNS do Android; para `apt` no chroot copie
-  `/etc/resolv.conf` do host Android (ou use `adb reverse`/proxy) e configure a rota.
-  No sistema com boot real (kernel mainline + NetworkManager) isso não se aplica.
-- **SELinux:** `setenforce 0` é aplicado só durante os comandos do chroot e restaurado
-  para `enforcing` no fim (`lib-phone.sh`). Nada é gravado fora de `/data/local/tmp`.
-- **Energia:** o teste headless usa renderização por software (pixman); não é indicado
-  para uso prolongado (esquenta e consome bateria).
+## Reprodução (resumo; detalhes em `docs/INSTALL.md`, `docs/ABL.md`, `docs/SWITCH-OS.md`)
 
-## Próximos passos (em ordem)
+1. `mobile/scripts/build-kernel.sh` → `Image`, `Image.gz`, DTB.
+2. `mobile/scripts/extract-vendor-firmware.sh` → `focaltech_ts_fw_dsbj.bin` +
+   `a610_zap.mbn` (squash do `modem_b` com `pil-squasher`) em `build/firmware/vendor/`.
+3. `mobile/scripts/build-initramfs.sh` (inclui o firmware no initramfs).
+4. `mobile/scripts/build-bootimg.sh` → **boot.img v1** (`gzip(Image)+DTB` anexado).
+5. `mobile/scripts/make-rootfs-image.sh --sparse` → rootfs ext4 4 GiB `devuan-rootfs`.
+6. `mobile/scripts/make-linux-vbmeta.sh` → `vbmeta-linux-64k.img` mínima.
+7. No aparelho (fastboot do ABL): gravar `boot_b`, zerar `dtbo_a/b`, `--set-active=b`,
+   reiniciar no initramfs; pelo console USB/ECM transferir o rootfs e gravar em `userdata`.
+8. Já no Devuan (root): `mobile/scripts/ondevice-wipe-android.sh --vbmeta-linux ...` e
+   `python3 mobile/scripts/mark-boot-successful.py`; reiniciar.
 
-1. **Portar o painel FT8006S (DSBJ)** para o DRM mainline (`panel-focaltech-*` ou
-   equivalente) + DTS `sm6115-motorola-cebu-dsbj.dts`, usando o DTS Tianma como modelo.
-2. **Portar o touch FocalTech SPI `fts_ts`** (ou verificar driver mainline FocalTech SPI)
-   no nó `qup_spi0`.
-3. Gerar `boot.img` v2 com DTB correto e initramfs que monte uma imagem ext4 do rootfs em
-   `userdata` (ou partição dedicada). Testar com `fastboot boot` se o bootloader permitir;
-   só depois gravar `boot_b` — **com backup e consentimento explícito**.
-4. Fechar lacunas de hardware (áudio, câmera, modem/telefonia) acompanhando o trabalho
-   mainline do SM6115 (veja `docs/RESEARCH.md`).
-5. Opcional: demo ao vivo no Android via Termux:X11
-   (`WLR_BACKENDS=x11 devuan-mobile-session` aninhado no X server do Termux:X11).
+## Próximos passos
+
+1. Wi-Fi/Bluetooth (WCN3990) e modem/telefonia (MPSS + IPA/rmtfs/tqftpserv).
+2. Áudio (ADSP/APR/ALSA) e sensores (SSC).
+3. Câmera, suspensão (`s2idle`/deep), controle de carga e rotação.
+4. Empacotar imagem final de release (boot.img, rootfs sparse, checksums) e limpar
+   artefatos de teste.

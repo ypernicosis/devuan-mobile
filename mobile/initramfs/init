@@ -91,7 +91,6 @@ start_shell() {
 
 msg "initramfs Devuan Mobile iniciado ($(uname -srm))"
 setup_gadget || true
-start_shell
 
 # ---------------------------------------------------------------- rootfs
 root=""
@@ -126,6 +125,7 @@ if [ -n "$root" ]; then
 fi
 
 msg "sem rootfs 'devuan-rootfs'; shell de diagnóstico no console/fbcon"
+start_shell
 echo "=== Diagnóstico Devuan Mobile (initramfs) ===" > /dev/console 2>/dev/null
 uname -a > /dev/console 2>/dev/null
 dmesg | tail -n 30 > /dev/console 2>/dev/null

@@ -32,7 +32,7 @@ new file mode 100644
 index 000000000..fd01e3a3b
 --- /dev/null
 +++ b/arch/arm64/boot/dts/qcom/sm6115-motorola-cebu-dsbj.dts
-@@ -0,0 +1,121 @@
+@@ -0,0 +1,132 @@
 +// SPDX-License-Identifier: (GPL-2.0+ OR BSD-3-Clause)
 +/*
 + * Motorola Moto G9 Power (cebu) - DSBJ / FocalTech FT8006S variant.
@@ -85,12 +85,23 @@ index 000000000..fd01e3a3b
 +};
 +
 +&qup_spi0_default {
-+	drive-strength = <8>;
++	pins = "gpio1", "gpio2", "gpio3";
++	drive-strength = <6>;
 +	/delete-property/ bias-pull-up;
 +	bias-disable;
 +};
 +
++&tlmm {
++	qup_spi0_miso_default: qup-spi0-miso-default-state {
++		pins = "gpio0";
++		function = "qup0";
++		drive-strength = <6>;
++		bias-pull-up;
++	};
++};
++
 +&spi0 {
++	pinctrl-0 = <&qup_spi0_default &qup_spi0_miso_default>;
 +	status = "okay";
 +
 +	touchscreen@0 {

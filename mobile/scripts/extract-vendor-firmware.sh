@@ -5,6 +5,18 @@
 #   - /vendor/firmware/FT8006U_Pramboot.bin     (opcional)
 #   - arquivos do Adreno 610 / modem / etc. em /vendor/firmware (opcional)
 #
+# GPU (Adreno 610): o zap shader NÃO fica em /vendor/firmware; no aparelho ele está
+# dividido em a610_zap.mdt + a610_zap.b00..b02 dentro da partição modem_b (ext4,
+# diretório /image). O kernel mainline pede um único arquivo
+# /lib/firmware/qcom/sm6115/Motorola/cebu/a610_zap.mbn. Para gerá-lo no host:
+#   1) montar modem_b (ou adb pull de /vendor/firmware_mnt/image/a610_zap.*);
+#   2) compilar linux-msm/pil-squasher (pil-squasher.c);
+#   3) ./pil-squasher a610_zap.mbn a610_zap.mdt
+#   4) copiar a610_zap.mbn para build/firmware/vendor/qcom/sm6115/Motorola/cebu/.
+# O build-initramfs.sh e o make-rootfs-image.sh incluem tudo de build/firmware/vendor.
+# (O firmware do touch também precisa estar no initramfs: o driver embutido faz probe
+# antes do switch_root.)
+#
 # Os arquivos NÃO são versionados no repositório (licença Motorola); ficam em
 # build/firmware/vendor/ e são copiados para build/rootfs/firmware/ (ou para a
 # imagem rootfs) por mobile/scripts/make-rootfs-image.sh.

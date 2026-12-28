@@ -75,11 +75,22 @@ CONFIG_DRM_PANEL=y
 CONFIG_DRM_PANEL_FOCALTECH_FT8006S=y
 CONFIG_BACKLIGHT_CLASS_DEVICE=y
 CONFIG_BACKLIGHT_AW99703=y
+# LCDB (pmi632) fornece ldo/ncp para painel e touch; sem ele os dois ficam em deferred probe
+CONFIG_REGULATOR_QCOM_LCDB=y
 # O Freedreno/Adreno faz parte do próprio DRM_MSM neste kernel (não há DRM_FREEDRENO)
 CONFIG_DRM_FBDEV_EMULATION=y
 CONFIG_FRAMEBUFFER_CONSOLE=y
 CONFIG_VT=y
 CONFIG_VT_CONSOLE=y
+# Console cedo no framebuffer deixado pelo bootloader (simple-framebuffer do DT)
+CONFIG_DRM_SIMPLEDRM=y
+
+# --- Barramentos I2C/SPI do QUPv3 (GENI) ---
+# O backlight AW99703 fica no i2c0 e o touch FT8006S no spi0; precisam estar
+# embutidos (=y) porque o initramfs/primeiro boot não carrega módulos.
+CONFIG_I2C_QCOM_GENI=y
+CONFIG_SPI_QCOM_GENI=y
+CONFIG_QCOM_GENI_SE=y
 
 # --- Entrada ---
 CONFIG_INPUT=y

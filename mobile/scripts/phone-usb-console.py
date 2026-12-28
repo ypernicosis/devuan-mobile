@@ -10,6 +10,8 @@ Uso:
   mobile/scripts/phone-usb-console.py --cmd 'dmesg | tail -40'
   mobile/scripts/phone-usb-console.py --device /dev/cu.usbmodem1234 --timeout 20
 """
+from __future__ import annotations
+
 import argparse
 import glob
 import os
@@ -72,7 +74,12 @@ def main() -> int:
     drain(0.3)
 
     if args.cmd:
-        payload = f"\n{args.cmd}\necho {args.marker}\n".encode()
+        # desliga o eco do terminal para não confundir o marcador com o comando ecoado
+        os.write(fd, b"stty -echo 2>/dev/null\n")
+        drain(0.3)
+        # monta o marcador via printf para que o texto digitado não contenha o marcador literal
+        marker_cmd = "printf '%s%s%s\\n' '" + args.marker[:5] + "' '" + args.marker[5:] + "' ''"
+        payload = f"\n{args.cmd}\n{marker_cmd}\n".encode()
         os.write(fd, payload)
         buf = b""
         end = time.time() + args.timeout
