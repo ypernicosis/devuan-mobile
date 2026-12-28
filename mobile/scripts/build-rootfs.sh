@@ -124,7 +124,6 @@ echo 'root:toor' | chpasswd
 echo 'devuan:1234' | chpasswd
 update-rc.d devuan-mobile-phosh defaults
 update-rc.d devuan-mobile-msm defaults
-update-rc.d gnss-bridged defaults
 mkdir -p /var/lib/gnss-bridged
 # GeoClue: usar o NMEA do gnss-bridged (QMI LOC via QRTR) como fonte de posicao
 sed -i 's|^# nmea-socket=.*|nmea-socket=/run/gnss-bridged/nmea.sock|' /etc/geoclue/geoclue.conf

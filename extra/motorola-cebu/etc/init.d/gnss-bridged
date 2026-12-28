@@ -15,7 +15,11 @@ case "$1" in
 		mkdir -p /run/gnss-bridged /var/lib/gnss-bridged 2>/dev/null || true
 		chmod 755 /run/gnss-bridged 2>/dev/null || true
 		if [ -x /usr/bin/gnss-bridged ] && ! pgrep -x gnss-bridged >/dev/null 2>&1; then
-			setsid /usr/bin/gnss-bridged run > "$LOG" 2>&1 < /dev/null &
+			# start-stop-daemon --background faz o daemon desligar do
+			# processo do init (sem SIGHUP ao fim do script).
+			start-stop-daemon --start --background --make-pidfile \
+				--pidfile /run/gnss-bridged.pid \
+				--startas /bin/sh -- -c "exec /usr/bin/gnss-bridged run >> '$LOG' 2>&1"
 		fi
 		;;
 	stop)
