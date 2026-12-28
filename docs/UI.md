@@ -83,12 +83,13 @@ GNOME Text Editor, powersupply-gtk, Phosh Mobile Settings/Tour/Plugins, Phrog.
   `qcom,wcn3950-bt`, baixando `qca/cmbtfw12.tlv` + `qca/cmnv12.bin` em vez do
   `crbtfw12.tlv` inexistente). O probe do kernel acontece cedo demais (esgota os
   retries antes do combo ser alimentado pelo Wi-Fi). O fixup refaz o bind do serdev
-  `serial0-0`, grava o `BD_ADDR` de `androidboot.btmacaddr=` via `btmgmt public-addr`
-  e liga o `hci0`. Detalhe: logo após o bind o mgmt ainda não responde (o `btmgmt`
-  pendura); isso só se resolve depois de ~100–170 s de uptime (expiração do estado do
-  probe que falhou no boot). O script espera até 175 s, chama `btmgmt public-addr` uma
-  vez (com o `bluetoothd` rodando) e então o firmware é baixado de novo e o `hci0` sobe.
-  Resultado: `hci0 UP RUNNING`, `BD Address 0C:EC:8D:CA:CC:48`, `Powered: yes`.
+  `serial0-0` (com o `bluetoothd` parado e religado em seguida), grava o `BD_ADDR` de
+  `androidboot.btmacaddr=` via `btmgmt public-addr` e liga o `hci0`. Detalhe: logo após
+  o bind o mgmt pode ficar preso por 1–4 min (o `btmgmt` pendura; `timeout -k` mata a
+  tentativa); o script tenta de novo a cada 8 s até ~320 s de uptime, quando o `btmgmt`
+  responde na hora, baixa o firmware de novo e sobe o `hci0`. Resultado:
+  `hci0 UP RUNNING`, `BD Address 0C:EC:8D:CA:CC:48`, `Powered: yes` (o Bluetooth pode
+  levar de ~30 s a ~5 min para subir depois do boot; Wi-Fi/modem não dependem disso).
 
 ### 2.5 Medições no aparelho (boot limpo, 3.588 MB visíveis)
 
