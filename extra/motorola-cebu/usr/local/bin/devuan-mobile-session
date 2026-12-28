@@ -33,6 +33,7 @@ log() { echo "devuan-mobile-session: $*"; }
 PIDS=""
 cleanup() {
     for p in $PIDS; do kill "$p" 2>/dev/null || true; done
+    pkill -x wireplumber 2>/dev/null || true
 }
 trap cleanup EXIT INT TERM
 
@@ -72,8 +73,19 @@ if command -v pipewire >/dev/null 2>&1; then
     PIDS="$PIDS $!"
     sleep 0.3
     if command -v wireplumber >/dev/null 2>&1; then
-        /usr/bin/wireplumber > "$XDG_RUNTIME_DIR/wireplumber.log" 2>&1 &
+        # Loop de respawn: o devuan-mobile-bt-audio reinicia o WirePlumber
+        # quando o hci0 sobe (para ele registrar A2DP/HFP no BlueZ).
+        (
+            while :; do
+                /usr/bin/wireplumber >> "$XDG_RUNTIME_DIR/wireplumber.log" 2>&1
+                sleep 1
+            done
+        ) &
         PIDS="$PIDS $!"
+        if [ -x /usr/local/bin/devuan-mobile-bt-audio ]; then
+            /usr/local/bin/devuan-mobile-bt-audio >/dev/null 2>&1 &
+            PIDS="$PIDS $!"
+        fi
     fi
     if command -v pipewire-pulse >/dev/null 2>&1; then
         /usr/bin/pipewire-pulse > "$XDG_RUNTIME_DIR/pipewire-pulse.log" 2>&1 &

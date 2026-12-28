@@ -1,0 +1,17 @@
+#!/bin/sh
+# O WirePlumber so registra os endpoints A2DP/HFP no BlueZ (org.bluez.Media1)
+# se o hci0 ja existir quando ele inicia. No cebu o controlador BT so sobe
+# ~30-45 s apos o boot (devuan-mobile-radio-fixup.sh); quando o hci0 ficar
+# UP RUNNING, reinicia o WirePlumber (o loop de respawn da sessao o traz de
+# volta e ele registra A2DP/HFP). Chamado pelo devuan-mobile-session.
+i=0
+while [ "$i" -lt 150 ]; do
+	if [ -d /sys/class/bluetooth/hci0 ] && timeout 3 hciconfig hci0 2>/dev/null | grep -q "UP RUNNING"; then
+		sleep 1
+		pkill -x wireplumber 2>/dev/null || true
+		exit 0
+	fi
+	i=$((i + 1))
+	sleep 1
+done
+exit 0

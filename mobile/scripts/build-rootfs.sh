@@ -105,14 +105,17 @@ chmod 755 "$ROOTFS/usr/local/bin/devuan-mobile-session" \
           "$ROOTFS/usr/local/bin/rmtfs" \
           "$ROOTFS/usr/local/bin/tqftpserv" \
           "$ROOTFS/usr/local/bin/qrtr-lookup" \
+          "$ROOTFS/usr/local/bin/devuan-mobile-bt-audio" \
           "$ROOTFS/etc/init.d/devuan-mobile-phosh" \
           "$ROOTFS/etc/init.d/devuan-mobile-msm" \
+          "$ROOTFS/etc/init.d/gnss-bridged" \
+          "$ROOTFS/usr/bin/gnss-bridged" \
           "$ROOTFS/etc/elogind/system-sleep/50-usb-gadget.sh"
 ln -sf /usr/share/zoneinfo/UTC "$ROOTFS/etc/localtime"
 
 log "Criando usuário padrão (devuan/1234; root/toor) e habilitando sessão"
 chroot "$ROOTFS" /bin/bash -eu <<'EOS'
-for g in sudo video render input audio netdev plugdev bluetooth dialout cdrom floppy; do
+for g in sudo video render input audio netdev plugdev bluetooth dialout cdrom floppy geoclue dmail; do
     getent group "$g" >/dev/null || groupadd -r "$g"
 done
 id devuan >/dev/null 2>&1 || useradd -m -s /bin/bash \
@@ -121,6 +124,11 @@ echo 'root:toor' | chpasswd
 echo 'devuan:1234' | chpasswd
 update-rc.d devuan-mobile-phosh defaults
 update-rc.d devuan-mobile-msm defaults
+update-rc.d gnss-bridged defaults
+mkdir -p /var/lib/gnss-bridged
+# GeoClue: usar o NMEA do gnss-bridged (QMI LOC via QRTR) como fonte de posicao
+sed -i 's|^# nmea-socket=.*|nmea-socket=/run/gnss-bridged/nmea.sock|' /etc/geoclue/geoclue.conf
+sed -i '/^\[modem-gps\]/,/^\[/ s/^enable=true/enable=false/' /etc/geoclue/geoclue.conf 2>/dev/null || true
 # O áudio é configurado pelo UCM/PipeWire; evita restaurar um asound.state antigo
 # (que religava switches do WCD937x fora de hora, ex.: EAR + HPHL juntos).
 update-rc.d alsa-utils disable >/dev/null 2>&1 || true

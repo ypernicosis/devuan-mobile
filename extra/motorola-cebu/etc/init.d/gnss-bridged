@@ -1,0 +1,37 @@
+#!/bin/sh
+### BEGIN INIT INFO
+# Provides:          gnss-bridged
+# Required-Start:    $local_fs dbus
+# Required-Stop:     $local_fs dbus
+# Default-Start:     2 3 4 5
+# Default-Stop:      0 1 6
+# Short-Description: Ponte GNSS Qualcomm (QMI LOC via QRTR) -> GeoClue (NMEA)
+### END INIT INFO
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+LOG=/var/log/gnss-bridged.log
+
+case "$1" in
+	start)
+		mkdir -p /run/gnss-bridged /var/lib/gnss-bridged 2>/dev/null || true
+		chmod 755 /run/gnss-bridged 2>/dev/null || true
+		if [ -x /usr/bin/gnss-bridged ] && ! pgrep -x gnss-bridged >/dev/null 2>&1; then
+			setsid /usr/bin/gnss-bridged run > "$LOG" 2>&1 < /dev/null &
+		fi
+		;;
+	stop)
+		pkill -x gnss-bridged 2>/dev/null || true
+		;;
+	restart|reload|force-reload)
+		"$0" stop
+		sleep 0.5
+		"$0" start
+		;;
+	status)
+		if pgrep -x gnss-bridged >/dev/null 2>&1; then echo "gnss-bridged: rodando"; else echo "gnss-bridged: parado"; fi
+		;;
+	*)
+		echo "Uso: $0 {start|stop|restart|status}" >&2
+		exit 2
+		;;
+esac
+exit 0
