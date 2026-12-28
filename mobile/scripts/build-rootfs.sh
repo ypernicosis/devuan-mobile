@@ -102,6 +102,9 @@ chmod 755 "$ROOTFS/usr/local/bin/devuan-mobile-session" \
           "$ROOTFS/usr/local/bin/devuan-mobile-radio-fixup.sh" \
           "$ROOTFS/usr/local/bin/devuan-mobile-audio-probe.sh" \
           "$ROOTFS/usr/local/bin/devuan-mobile-sensors-start.sh" \
+          "$ROOTFS/usr/local/bin/rmtfs" \
+          "$ROOTFS/usr/local/bin/tqftpserv" \
+          "$ROOTFS/usr/local/bin/qrtr-lookup" \
           "$ROOTFS/etc/init.d/devuan-mobile-phosh" \
           "$ROOTFS/etc/init.d/devuan-mobile-msm" \
           "$ROOTFS/etc/elogind/system-sleep/50-usb-gadget.sh"

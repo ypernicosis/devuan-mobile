@@ -2,6 +2,7 @@
 # Firmware não-livre necessário para Wi-Fi/BT/GPU (Adreno 610) em kernel mainline.
 firmware-qcom-soc
 firmware-misc-nonfree
+firmware-atheros
 wireless-regdb
 util-linux-extra
 fake-hwclock
@@ -11,3 +12,5 @@ libqrtr-glib0
 libprotobuf-c1
 libgudev-1.0-0
 libpolkit-gobject-elogind-1-0
+qrtr-tools
+wpasupplicant
