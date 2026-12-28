@@ -103,9 +103,12 @@ dois SoundWire, o codec e o `sound` card subirem em cascata. Log esperado:
 
 ## Próximos passos
 
-1. Habilitar o amplificador AW882xx do alto-falante (driver + ACF/firmware +
-   rota MI2S primário no DTS/UCM) e testar.
-2. Áudio de voz (`VoiceMMode1`) com SIM: rotas de voz no q6routing/UCM e
-   `callaudiod`.
-3. Testar fone/headset físicos (detecção de jack = input "Headset Jack",
-   `JackControl "Headphone Jack"` / `"Mic Jack"` no UCM).
+1. Confirmar fisicamente a saída no ouvido, no alto-falante (volume mínimo
+   seguro: `Speaker Playback Volume` = 12, equivalente a -18 dB) e em um headset
+   com fone/mic (detecção de jack = input "Headset Jack", `JackControl
+   "Headphone Jack"` / `"Mic Jack"` no UCM).
+2. Áudio de voz (`VoiceMMode1`) quando houver SIM: rotas de voz no q6routing/UCM
+   e `callaudiod` (já instalado).
+3. Opcional: ajustar os UCMs para o gain de cada saída (o amp já controla o
+   volume por `Speaker Playback Volume`) e limpar o aviso de portas
+   (`qcom,din-ports`) do swr0/swr1.

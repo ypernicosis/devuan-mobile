@@ -55,6 +55,9 @@ Dados de identificação do aparelho: serial `0072096590`, slot ativo `_b`, boot
 1. `mobile/scripts/build-kernel.sh` → `Image`, `Image.gz`, DTB.
 2. `mobile/scripts/extract-vendor-firmware.sh` → `focaltech_ts_fw_dsbj.bin` +
    `a610_zap.mbn` (squash do `modem_b` com `pil-squasher`) em `build/firmware/vendor/`.
+   Para o Wi-Fi, copiar também `regulatory.db` e `regulatory.db.p7s` **upstream**
+   (do pacote `wireless-regdb`: `/lib/firmware/regulatory.db-upstream` e
+   `.p7s-upstream`) para `build/firmware/vendor/` (vão no initramfs).
 3. `mobile/scripts/build-initramfs.sh` (inclui o firmware no initramfs).
 4. `mobile/scripts/build-bootimg.sh` → **boot.img v1** (`gzip(Image)+DTB` anexado).
 5. `mobile/scripts/make-rootfs-image.sh --sparse` → rootfs ext4 4 GiB `devuan-rootfs`.
