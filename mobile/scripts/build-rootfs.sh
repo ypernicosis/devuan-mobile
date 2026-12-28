@@ -93,6 +93,10 @@ cat "$BUILD/devuan-mobile-cebu-checks.txt"
 
 log "Aplicando overlay extra/motorola-cebu"
 cp -a "$OVERLAY/." "$ROOTFS/"
+# Biblioteca do stack de sensores (libssc/libhexagonrpc) e dados do SSC do root
+# do rootfs (não do uid do host que montou o overlay).
+chown -R root:root "$ROOTFS/usr/share/qcom/sm6115/Motorola/cebu" 2>/dev/null || true
+chmod -R u+rwX,go+rX "$ROOTFS/usr/share/qcom/sm6115/Motorola/cebu" 2>/dev/null || true
 chmod 755 "$ROOTFS/usr/local/bin/devuan-mobile-session" \
           "$ROOTFS/usr/local/bin/devuan-mobile-info" \
           "$ROOTFS/usr/local/bin/devuan-mobile-radio-fixup.sh" \
@@ -120,6 +124,7 @@ rm -f /var/lib/alsa/asound.state
 # fake-hwclock; o hwclock.sh leria o RTC zerado e voltaria para 1970.
 update-rc.d hwclock.sh disable >/dev/null 2>&1 || true
 rm -f /etc/adjtime
+ldconfig
 EOS
 
 log "Limpando (APT, logs, temporários)"

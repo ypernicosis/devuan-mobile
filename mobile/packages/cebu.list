@@ -6,3 +6,8 @@ wireless-regdb
 util-linux-extra
 fake-hwclock
 ntpsec-ntpdate
+libqmi-glib5
+libqrtr-glib0
+libprotobuf-c1
+libgudev-1.0-0
+libpolkit-gobject-elogind-1-0

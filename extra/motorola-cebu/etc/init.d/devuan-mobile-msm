@@ -82,11 +82,21 @@ start_daemons() {
 	if [ -x /usr/local/bin/devuan-mobile-audio-probe.sh ]; then
 		setsid /usr/local/bin/devuan-mobile-audio-probe.sh > /dev/null 2>&1 < /dev/null &
 	fi
+
+	# Sensores SSC: hexagonrpcd (rota de arquivos do ADSP) + iio-sensor-proxy
+	# com libssc (acelerômetro/rotação automática, luz e proximidade).
+	if [ -x /usr/local/bin/devuan-mobile-sensors-start.sh ]; then
+		setsid /usr/local/bin/devuan-mobile-sensors-start.sh > /dev/null 2>&1 < /dev/null &
+	fi
 }
 
 stop_daemons() {
 	killall rmtfs 2>/dev/null || true
 	killall tqftpserv 2>/dev/null || true
+	pkill -f "while :; do /usr/bin/hexagonrpcd" 2>/dev/null || true
+	pkill -x hexagonrpcd 2>/dev/null || true
+	pkill -f "while :; do /usr/libexec/iio-sensor-proxy" 2>/dev/null || true
+	pkill -f "/usr/libexec/iio-sensor-proxy" 2>/dev/null || true
 }
 
 case "$1" in

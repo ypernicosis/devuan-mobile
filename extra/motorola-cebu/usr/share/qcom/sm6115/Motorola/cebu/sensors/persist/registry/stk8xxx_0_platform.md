@@ -1,0 +1,1 @@
+{"stk8xxx_0_platform.md":{"owner":"sns_stk8xxx","config":{"type":"grp","ver":"0","data":""}}}

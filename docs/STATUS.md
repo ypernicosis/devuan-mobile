@@ -28,13 +28,14 @@ Aparelho alvo: **Motorola Moto G9 Power XT2091-4** (`cebu`, SM6115/Snapdragon 66
 | eMMC HS200 e rootfs interno | ✅ | `mmc0: new HS200 MMC card`, `mmcblk0` 116 GiB; `userdata` = ext4 4 GiB `LABEL=devuan-rootfs` (rootfs ocupa os primeiros 4 GiB; cauda descartada) |
 | Remoção completa do Android | ✅ | `boot_a`, `dtbo_a`, `dtbo_b`, `recovery_a/b`, `metadata`, `misc`, `super` descartados (`blkdiscard`, leitura retorna zeros); cauda da `userdata` descartada; `vbmeta_a/b` e `vbmeta_system_a/b` substituídas por vbmeta mínima válida (sem descritores Android); partições de firmware/calibração preservadas (`modem_a/b`, `dsp_*`, `bluetooth_*`, `persist`, `fsg`, `modemst*`, `devinfo`, `abl/xbl/tz/hyp/...`) |
 | Slot A/B sem esgotar tentativas | ✅ | atributos GPT de `boot_b`: prioridade 3, active, retry 7, successful, não-unbootable; conferido após reboot (não decrementa); script `mobile/scripts/mark-boot-successful.py` |
-| Wi-Fi (WCN3990 via `ath10k_snoc`) | ✅ | drivers embutidos (`ATH10K_SNOC=y`, `CFG80211=y`, `MAC80211=y`); firmware `wlanmdsp.mbn`/`bdwlan_cebu_ipa.bin` (squash em `board-2.bin` com `variant=Motorola_cebu`); `wlan0` sobe, `nmcli device wifi list` enxerga e escaneia redes 2,4/5 GHz; MAC da cmdline aplicado por `devuan-mobile-radio-fixup.sh` (`0c:ec:8d:ca:cc:49`) |
-| Bluetooth (WCN3950) | ✅ (fixup tardio) | chip reporta product `0x0f`/ROM `0x0102`/SoC `0x40070120` → patch DTS 0008 `qcom,wcn3950-bt` + pinctrl UART3 (patch 0007); carrega `qca/cmbtfw12.tlv` + `qca/cmnv12.bin`; `devuan-mobile-radio-fixup.sh` para/religa o bluetoothd, refaz o bind do serdev e aplica `BD_ADDR` de `androidboot.btmacaddr=` (`0C:EC:8D:CA:CC:48`) via `btmgmt public-addr`; `hci0 UP RUNNING`, `Powered: yes` (o mgmt pode ficar preso 1–5 min após o rebind; o script tenta até ~420 s de uptime, mas o bring-up automático ainda é intermitente — contorno verificado: `btmgmt public-addr 0C:EC:8D:CA:CC:48`) |
+| Wi-Fi (WCN3990 via `ath10k_snoc`) | ✅ | drivers embutidos; firmware `wlanmdsp.mbn`/`bdwlan_cebu_ipa.bin`; `wlan0` conecta sozinho (~20 s); MAC da cmdline aplicado por `devuan-mobile-radio-fixup.sh` (`0c:ec:8d:ca:cc:49`); `wireless-regdb` instalado e `regulatory.db` (upstream, no initramfs) carrega sem erro; hora acertada por NTP após a rede subir |
+| Bluetooth (WCN3950) | ✅ | patch DTS 0008 `qcom,wcn3950-bt` + pinctrl UART3 (0007) + `local-bd-address` (0014: `0C:EC:8D:CA:CC:48`, o kernel aplica via `QCA_SET_BDADDR`); `devuan-mobile-radio-fixup.sh` refaz o bind do serdev depois do Wi-Fi e sobe o `bluetoothd` — **`hci0 UP RUNNING` e `Powered: yes` ~30–33 s após o boot**, sem `btmgmt` (log em `/var/log/devuan-mobile-radio-fixup.log`) |
 | Modem / telefonia (MPSS) | 🟡 parcial | `CONFIG_QCOM_*`/QRTR/GLINK embutidos; `adsp.mbn`/`cdsp.mbn`/`modem.mbn` squashados; `rmtfs` + `tqftpserv` sobem via `/etc/init.d/devuan-mobile-msm`; `remoteproc0/1/2 = running`; `qrtr-lookup` lista UIM/NAS/WDS/DMS/UIM/etc. **ModemManager 1.24.0 remontado com o patch `mobile/packages/patches/0001-base-modem-allow-qcom-soc-without-net-port.patch`** (exceção `qcom-soc` sem net port, inspirado no meta-qcom): agora o MM cria o `modem0` e conversa com UIM/DMS; sem SIM inserido o UIM responde `no-atr-received`/`No card found` nos dois slots e o modem não ativa (com SIM deve expor SIM/SMS/ligações) — falta testar com chip. **Dados móveis ainda precisam do IPA do SM6115** (nó DTS + `ipa_data` + rmnet) |
-| Áudio (LPASS + WCD937x + Q6Voice) | 🟡 parcial | Patch DTS 0009 (macros RX/TX/VA, 2 SoundWire, `wcd9375`, Q6Voice, card `sm4250` via `sm8250.c`) + `devuan-mobile-audio-probe.sh` (re-probe tardio do `va_macro` após a corrida do voto de clock com o ADSP). **`card0 [Motorola Moto G9 Power]` registrada automaticamente (~20 s de uptime)**, PCMs MultiMedia1..3/VoiceMMode1 e jack de headset presentes; falta resolver o `write overflow` do SoundWire VA (a740000) no resume do codec, o amplificador AW882xx do alto-falante e a UCM — ver [`docs/AUDIO.md`](AUDIO.md) |
-| Câmera / sensores / vídeo | ⏳ | CAMSS SM6115 + drivers de sensores (OV64B/OV02B10/OV16A1Q/S5K4H7) para a câmera; `libssc` + `sns_reg_config` para sensores; `venus.mbn` pronto para o codec de vídeo (driver `VIDEO_QCOM_VENUS=y`) |
+| Áudio (LPASS + WCD937x + AW88258 + Q6Voice) | ✅ (voz pendente de SIM) | patches 0009–0013: RX/TX/VA macros + 2 SoundWire (swr0/svr1 com `qcom,clock-stop-not-supported`), codec WCD937x, **UCM `sm4250`** (Earpiece, Headphones, Speaker, Mic, HeadsetMic) e PipeWire/WirePlumber iniciados na sessão; **reprodução** (ouvido/fone/alto-falante AW88258 pelo MI2S primário, -18 dB) e **captura** (mic interno/headset, arecord/pw-record) testadas; falha só o áudio de chamada (depende de SIM) — ver [`docs/AUDIO.md`](AUDIO.md) |
+| Sensores (SSC no ADSP) | ✅ | `hexagonrpcd` (fork `FadyAckad/hexagonrpc sp11-sensors` com escrita de registro) + `libssc` 0.4.4 + `iio-sensor-proxy` 3.9 com SSC + dados do estoque (`sns_reg_config`, 52 configs, registro da `persist`, `socinfo`); **acelerômetro, luz e proximidade** via D-Bus `net.hadess.SensorProxy` (`monitor-sensor`/`ssccli`); rotação automática do Phosh habilitada (matriz de montagem a validar) — ver [`docs/SENSORS.md`](SENSORS.md) |
+| Câmera / vídeo (Venus) | ⏳ | CAMSS SM6115 + drivers dos sensores (OV64B/OV02B10/OV16A1Q/S5K4H7); `venus.mbn` pronto para o codec de vídeo (driver `VIDEO_QCOM_VENUS=y`) |
 | Bateria / carga (QGauge + charger SMB5 do PMI632) | ✅ | `CONFIG_BATTERY_QCOM_QG=y` + `CONFIG_NVMEM_SPMI_SDAM=y` + patch 0005 (status pela corrente) + patch 0006 (suporte SMB5 no `qcom_smbx`, charger `pm8150b-charger`); UPower/Phosh mostram **52% carregando**, ~2,9 W, ~4,5 h para 100%; `qcom-qg` `current_now` +0,72→0,95 A, tensão 3,89→4,00 V (`docs/evidence/phone-battery-charging.txt`) |
-| Suspensão (`s2idle`/deep) | ⏳ | sem driver/validação de suspensão; não usar suspensão automática ainda |
+| Suspensão (`s2idle`/deep) | ⏳ | ainda sem driver/validação de suspensão; não usar suspensão automática. Hora: RTC do PMIC não seta (`RTC_SET_TIME` ENODEV); `fake-hwclock` restaura no boot (udev 85-hwclock mascarado) e NTP acerta após a rede |
 
 ## Evidências no repositório
 
@@ -68,10 +69,17 @@ Levantamento detalhado dos drivers/firmwares/userspace: [`docs/DRIVERS.md`](DRIV
 (parcialmente superado: Wi-Fi e Bluetooth já funcionam). Pesquisa e decisões de UI/apps:
 [`docs/UI.md`](UI.md).
 
-1. IPA do SM6115 (DTS + `ipa_data` + `rmnet`) para o ModemManager aceitar o modem
-   (chamadas/SMS/dados móveis) — hoje o MPSS está de pé mas o MM recusa sem net port.
-2. Áudio (DTS WCD937x/SWR/amplificador + UCM + `callaudiod`/`wys`) e sensores (`libssc`).
-3. Câmera (CAMSS SM6115 + sensores), suspensão (`s2idle`/deep), rotação e térmico.
-4. Validar/opcional: sessão **Sxmo** ultra-leve e/ou flavor Maemo Leste/Hildon.
-5. Empacotar imagem final de release (boot.img, rootfs sparse com drivers/firmware/apps,
-   checksums) e limpar artefatos de teste.
+1. **Quando houver chip SIM**: testar SMS/ligações e áudio de voz (`VoiceMMode1`);
+   **IPA do SM6115** (DTS + `ipa_data` + `rmnet`) para dados móveis/4G.
+2. **Gerar imagem final** (`mobile/build.sh all`): o overlay já leva UCM, PipeWire na
+   sessão, sensores (hexagonrpcd/libssc/iio-sensor-proxy), firmware do amp
+   (`aw882xx_spk_reg.bin`), `wireless-regdb`, `fake-hwclock`/`ntpsec-ntpdate` e
+   desabilita `alsa-utils`/`hwclock.sh`; validar instalação limpa e atualizar
+   `rootfs.manifest`.
+3. **Suspensão** (`s2idle`/deep) — protótipos no kernel do Moto G10 (`capri`:
+   patches de `qcom-geni` suspend, WCN3950 IBS, charger watchdog) podem ser
+   avaliados; rotação automática (matriz de montagem do acelerômetro) e térmico.
+4. **Câmera** (CAMSS SM6115 + sensores do cebu) — maior projeto restante.
+5. **Botões de volume/brilho**: conferir atalhos do Phosh (`gsd-media-keys`) com os
+   botões físicos e o slider de brilho do backlight AW99703.
+6. Validar/opcional: sessão **Sxmo** ultra-leve e/ou flavor Maemo Leste/Hildon.
