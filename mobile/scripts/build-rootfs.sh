@@ -96,6 +96,7 @@ cp -a "$OVERLAY/." "$ROOTFS/"
 chmod 755 "$ROOTFS/usr/local/bin/devuan-mobile-session" \
           "$ROOTFS/usr/local/bin/devuan-mobile-info" \
           "$ROOTFS/usr/local/bin/devuan-mobile-radio-fixup.sh" \
+          "$ROOTFS/usr/local/bin/devuan-mobile-audio-probe.sh" \
           "$ROOTFS/etc/init.d/devuan-mobile-phosh" \
           "$ROOTFS/etc/init.d/devuan-mobile-msm"
 ln -sf /usr/share/zoneinfo/UTC "$ROOTFS/etc/localtime"

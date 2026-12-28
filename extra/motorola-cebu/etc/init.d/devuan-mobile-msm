@@ -76,6 +76,12 @@ start_daemons() {
 	if [ -x /usr/local/bin/devuan-mobile-radio-fixup.sh ]; then
 		setsid /usr/local/bin/devuan-mobile-radio-fixup.sh > /dev/null 2>&1 < /dev/null &
 	fi
+
+	# O áudio (va_macro/WCD937x) perde a corrida do voto de clock com o
+	# ADSP no boot; re-sondamos a730000.codec depois que o ADSP assenta.
+	if [ -x /usr/local/bin/devuan-mobile-audio-probe.sh ]; then
+		setsid /usr/local/bin/devuan-mobile-audio-probe.sh > /dev/null 2>&1 < /dev/null &
+	fi
 }
 
 stop_daemons() {
