@@ -25,18 +25,19 @@ Aparelho alvo: **Motorola Moto G9 Power XT2091-4** (`cebu`, SM6115/Snapdragon 66
 | GPU Adreno 610 (zap shader + SQE) | ✅ | `a610_zap.mbn` (14.384 B, squash via `pil-squasher` de `a610_zap.mdt` + `a610_zap.b00..b02` extraídos de `modem_b`) em `/lib/firmware/qcom/sm6115/Motorola/cebu/` + `qcom/a630_sqe.fw`; dmesg sem erro de `adreno_load_gpu`; Phoc/Phosh rodando com renderização GL (sem `WLR_RENDERER=pixman`) |
 | USB gadget ACM + ECM | ✅ | `ttyGS0` (`/dev/cu.usbmodem*` no macOS) + `usb0` (`192.168.7.1/24`; o macOS reconhece como interface `cebu bring-up` e atribui `169.254.x.x/16`) |
 | SSH e console no Devuan bootado | ✅ | getty em `ttyGS0` e `sshd`; login `devuan`/`devuan` (root `toor`); SSH por IPv6 link-local (`fe80::...%en8`) via USB; rede USB também serve para transferir arquivos (`scp`/stream) |
-| eMMC HS200 e rootfs interno | ✅ | `mmc0: new HS200 MMC card`, `mmcblk0` 116 GiB; `userdata` = ext4 4 GiB `LABEL=devuan-rootfs` (rootfs ocupa os primeiros 4 GiB; cauda descartada) |
+| eMMC HS200 e rootfs interno | ✅ | `mmc0: new HS200 MMC card`, `mmcblk0` 116 GiB; `userdata` = ext4 `LABEL=devuan-rootfs` expandido online com `resize2fs` para os 104 GiB da partição (antes só 4 GiB; 28/12) |
 | Remoção completa do Android | ✅ | `boot_a`, `dtbo_a`, `dtbo_b`, `recovery_a/b`, `metadata`, `misc`, `super` descartados (`blkdiscard`, leitura retorna zeros); cauda da `userdata` descartada; `vbmeta_a/b` e `vbmeta_system_a/b` substituídas por vbmeta mínima válida (sem descritores Android); partições de firmware/calibração preservadas (`modem_a/b`, `dsp_*`, `bluetooth_*`, `persist`, `fsg`, `modemst*`, `devinfo`, `abl/xbl/tz/hyp/...`) |
 | Slot A/B sem esgotar tentativas | ✅ | atributos GPT de `boot_b`: prioridade 3, active, retry 7, successful, não-unbootable; conferido após reboot (não decrementa); script `mobile/scripts/mark-boot-successful.py` |
 | Wi-Fi (WCN3990 via `ath10k_snoc`) | ✅ | drivers embutidos; firmware `wlanmdsp.mbn`/`bdwlan_cebu_ipa.bin`; `wlan0` conecta sozinho (~20 s); MAC da cmdline aplicado por `devuan-mobile-radio-fixup.sh` (`0c:ec:8d:ca:cc:49`); `wireless-regdb` instalado e `regulatory.db` (upstream, no initramfs) carrega sem erro; hora acertada por NTP após a rede subir |
 | Bluetooth (WCN3950) | ✅ | patch DTS 0008 `qcom,wcn3950-bt` + pinctrl UART3 (0007) + `local-bd-address` (0014: `0C:EC:8D:CA:CC:48`, o kernel aplica via `QCA_SET_BDADDR`); `devuan-mobile-radio-fixup.sh` refaz o bind do serdev depois do Wi-Fi e sobe o `bluetoothd` — **`hci0 UP RUNNING` e `Powered: yes` ~30–33 s após o boot**, sem `btmgmt` (log em `/var/log/devuan-mobile-radio-fixup.log`) |
 | Modem / telefonia (MPSS) | 🟡 parcial | `CONFIG_QCOM_*`/QRTR/GLINK embutidos; `adsp.mbn`/`cdsp.mbn`/`modem.mbn` squashados; `rmtfs` + `tqftpserv` sobem via `/etc/init.d/devuan-mobile-msm`; `remoteproc0/1/2 = running`; `qrtr-lookup` lista UIM/NAS/WDS/DMS/UIM/etc. **ModemManager 1.24.0 remontado com o patch `mobile/packages/patches/0001-base-modem-allow-qcom-soc-without-net-port.patch`** (exceção `qcom-soc` sem net port, inspirado no meta-qcom): agora o MM cria o `modem0` e conversa com UIM/DMS; sem SIM inserido o UIM responde `no-atr-received`/`No card found` nos dois slots e o modem não ativa (com SIM deve expor SIM/SMS/ligações) — falta testar com chip. **Dados móveis ainda precisam do IPA do SM6115** (nó DTS + `ipa_data` + rmnet) |
 | Áudio (LPASS + WCD937x + AW88258 + Q6Voice) | ✅ (voz pendente de SIM) | patches 0009–0013: RX/TX/VA macros + 2 SoundWire (swr0/svr1 com `qcom,clock-stop-not-supported`), codec WCD937x, **UCM `sm4250`** (Earpiece, Headphones, Speaker, Mic, HeadsetMic) e PipeWire/WirePlumber iniciados na sessão; **reprodução** (ouvido/fone/alto-falante AW88258 pelo MI2S primário, -18 dB) e **captura** (mic interno/headset, arecord/pw-record) testadas; falha só o áudio de chamada (depende de SIM) — ver [`docs/AUDIO.md`](AUDIO.md) |
-| Sensores (SSC no ADSP) | ✅ | `hexagonrpcd` (fork `FadyAckad/hexagonrpc sp11-sensors` com escrita de registro) + `libssc` 0.4.4 + `iio-sensor-proxy` 3.9 com SSC + dados do estoque (`sns_reg_config`, 52 configs, registro da `persist`, `socinfo`); **acelerômetro, luz e proximidade** via D-Bus `net.hadess.SensorProxy` (`monitor-sensor`/`ssccli`); rotação automática do Phosh habilitada (matriz de montagem a validar) — ver [`docs/SENSORS.md`](SENSORS.md) |
-| Botões, brilho e rotação | ✅ (rotação a validar) | **Volume+** (gpio-keys PM6125 gpio5, KEY_VOLUMEUP), **Volume−** (PMIC resin, KEY_VOLUMEDOWN), **Power** (pm8941_pwrkey, KEY_POWER) e **Assistente** (KEY_LEFTMETA) presentes como dispositivos de entrada após habilitar `CONFIG_POWER_RESET_QCOM_PON=y` (o driver PON era `=m` e não carregava, então pwrkey/resin não existiam); brilho `aw99703-backlight` 0..2047 (testado 500); volume pelo `gsd-media-keys` + PipeWire (sessão); rotação automática via acelerômetro/iio-sensor-proxy (matriz de montagem a validar com o aparelho na mão) |
-| Câmera / vídeo (Venus) | ⏳ | CAMSS SM6115 + drivers dos sensores (OV64B/OV02B10/OV16A1Q/S5K4H7); `venus.mbn` pronto para o codec de vídeo (driver `VIDEO_QCOM_VENUS=y`) |
+| Sensores (SSC no ADSP) | ✅ | `hexagonrpcd` (fork `FadyAckad/hexagonrpc sp11-sensors` com escrita de registro) + `libssc` 0.4.4 + `iio-sensor-proxy` 3.9 com SSC + dados do estoque (`sns_reg_config`, 52 configs, registro da `persist`, `socinfo`); **acelerômetro, luz e proximidade** via D-Bus `net.hadess.SensorProxy` (`monitor-sensor`/`ssccli`); o Phosh pede `ClaimAccelerometer` mas leva `AccessDenied: Sensor claim not allowed` porque a sessão não é registrada no logind (polkit do `net.hadess.SensorProxy` exige sessão ativa) — falta regra polkit para o grupo `netdev`; matriz de montagem a validar — ver [`docs/SENSORS.md`](SENSORS.md) |
+| Botões, brilho e tela | ✅ (físico a validar) | **Volume+** (gpio-keys PM6125 gpio5, KEY_VOLUMEUP), **Volume−** (PMIC resin, KEY_VOLUMEDOWN), **Power** (pm8941_pwrkey, KEY_POWER, com wakeup habilitado) e **Assistente** (KEY_LEFTMETA) após habilitar `CONFIG_POWER_RESET_QCOM_PON=y`; brilho `aw99703-backlight` 0..2047; volume pelo `gsd-media-keys` + PipeWire; **apagar/acender tela** funciona via `org.gnome.ScreenSaver.SetActive` (D-Bus do Phosh; `dpms` do DRM vai a Off/On). O idle automático do Phosh/gsd-power **não funciona** sem `gnome-session` (falta o `org.gnome.SessionManager`/`GnomeIdleMonitor`), então não há apagamento automático nem suspensão automática por enquanto; `phosh-rotation-manager` também recebe `AccessDenied` ao reivindicar o acelerômetro (polkit — ver Sensores) |
+| Vibração e flash LED | 🟡 (físico a validar) | **Vibração:** `CONFIG_INPUT_PM8XXX_VIBRATOR=y`, nó `pmi632_vib` (pmic@3); registra `/dev/input/event0` `pm8xxx_vib_ffmemless` (FF_RUMBLE) e `fftest` (EVIOCSFF/EV_FF) retorna ok — confirmar vibração física. **Flash LED:** DTS `led-controller@d300` no `pmic@3` (patch 0018) + `leds-qcom-flash` aceitando o subtipo 3ch `0x05` do PMI632 (patch 0019); registra `/sys/class/leds/white:flash` (`brightness`/`flash_strobe`); confirmar luz física — o PMI632 usa o boost do charger (`schgm-flash@a600`/`FLASH_ACTIVE`) que o mainline ainda não suporta, então o brilho pode exigir esse driver |
+| Câmera / vídeo (Venus) | ⏳ | CAMSS SM6115 + drivers dos sensores (OV64B/OV02B10/OV16A1Q/S5K4H7); `venus.mbn` pronto para o codec de vídeo (driver `VIDEO_QCOM_VENUS=y`). O kernel do Moto G10 (`michaelmcallister/linux-motorola-capri`, branch `capri-7.3.6`, commit `8bb3db1a`) tem CAMSS SM6115 + drivers `s5k4h7`/`s5kgm1st`/`dw9719` funcionando como referência para portar |
 | Bateria / carga (QGauge + charger SMB5 do PMI632) | ✅ | `CONFIG_BATTERY_QCOM_QG=y` + `CONFIG_NVMEM_SPMI_SDAM=y` + patch 0005 (status pela corrente) + patch 0006 (suporte SMB5 no `qcom_smbx`, charger `pm8150b-charger`); UPower/Phosh mostram **52% carregando**, ~2,9 W, ~4,5 h para 100%; `qcom-qg` `current_now` +0,72→0,95 A, tensão 3,89→4,00 V (`docs/evidence/phone-battery-charging.txt`) |
-| Suspensão (`s2idle`/deep) | ⏳ | ainda sem driver/validação de suspensão; não usar suspensão automática. Hora: RTC do PMIC não seta (`RTC_SET_TIME` ENODEV); `fake-hwclock` restaura no boot (udev 85-hwclock mascarado) e NTP acerta após a rede |
+| Suspensão (`s2idle`) | 🟡 funciona manual, auto desligada | `s2idle` funciona via `loginctl suspend`/elogind: hook `/etc/elogind/system-sleep/50-usb-gadget.sh` desconecta o UDC antes de dormir (com o gadget conectado `dwc3_gadget_run_stop` estoura timeout e o suspend falha com -EAGAIN) e reconecta no resume; o patch 0015 restaura a seleção de clock UTMI no `dwc3-qcom-legacy` (QSCRATCH perde contexto; sem ele o gadget não volta: `failed to enable ep0out`); patch 0016 torna as esperas do fastrpc `TASK_FREEZABLE` (sensores não travam o freezer). RTC `wakealarm` acorda; Wi-Fi, BT, sensores e áudio voltam; regra polkit libera suspend/reboot/poweroff para o grupo `netdev`. **Suspensão automática removida a pedido** (sem `gnome-session` o gsd-power/Phosh não detectam idle; um vigia próprio com evdev foi testado mas ficou instável e removido). Botão Power como wake source está configurado (confirmar fisicamente). Hora: o RTC do PMIC não guarda hora (o SPMI do PMIC bloqueia escrita no RTC com EPERM); `fake-hwclock` restaura no boot (udev 85-hwclock mascarado) e NTP acerta após a rede |
 
 ## Evidências no repositório
 
@@ -75,15 +76,26 @@ Levantamento detalhado dos drivers/firmwares/userspace: [`docs/DRIVERS.md`](DRIV
 
 1. **Quando houver chip SIM**: testar SMS/ligações e áudio de voz (`VoiceMMode1`);
    **IPA do SM6115** (DTS + `ipa_data` + `rmnet`) para dados móveis/4G.
-2. **Gerar imagem final** (`mobile/build.sh all`): o overlay já leva UCM, PipeWire na
-   sessão, sensores (hexagonrpcd/libssc/iio-sensor-proxy), firmware do amp
-   (`aw882xx_spk_reg.bin`), `wireless-regdb`, `fake-hwclock`/`ntpsec-ntpdate` e
-   desabilita `alsa-utils`/`hwclock.sh`; validar instalação limpa e atualizar
-   `rootfs.manifest`.
-3. **Suspensão** (`s2idle`/deep) — protótipos no kernel do Moto G10 (`capri`:
-   patches de `qcom-geni` suspend, WCN3950 IBS, charger watchdog) podem ser
-   avaliados; rotação automática (matriz de montagem do acelerômetro) e térmico.
-4. **Câmera** (CAMSS SM6115 + sensores do cebu) — maior projeto restante.
-5. **Botões de volume/brilho**: conferir atalhos do Phosh (`gsd-media-keys`) com os
-   botões físicos e o slider de brilho do backlight AW99703.
-6. Validar/opcional: sessão **Sxmo** ultra-leve e/ou flavor Maemo Leste/Hildon.
+2. **Rootfs final e instalação limpa (100% no celular, sem Docker/Colima)**: a
+   `userdata` foi expandida online para 104 GiB; o celular tem `debootstrap`/toolchain e
+   gera o rootfs com `ROOT=... BUILD=... ./mobile/scripts/build-rootfs.sh` e a imagem
+   ext4 com `mkfs.ext4 -d`; o stream para o initramfs usa `mobile/scripts/send_tcp.py`
+   (USB ACM+ECM). Overlay já leva UCM, PipeWire na sessão, sensores, firmware do amp em
+   `usr/lib/firmware`, `wireless-regdb`, `fake-hwclock`/`ntpsec-ntpdate`, hook de suspend
+   do elogind, regra polkit (netdev: suspend/reboot/poweroff/SensorProxy) e senha
+   `devuan/1234`.
+3. **Suspensão automática / idle do Phosh**: o `s2idle` manual funciona (ver tabela),
+   mas sem `gnome-session` o Phosh/gsd-power não têm `GnomeIdleMonitor`/idle: a tela não
+   apaga sozinha e não há auto-suspend. Próximo passo é rodar o `gnome-session` (ou um
+   cliente do `org.gnome.Mutter.IdleMonitor` do Phosh) e reabilitar o auto-suspend com um
+   timeout seguro; depois avaliar suspensão durante chamadas/rede e consumo.
+4. **Câmera** (CAMSS SM6115 + sensores do cebu; OV64B/OV02B10/OV16A1Q/S5K4H7) — maior
+   projeto restante; o kernel do Moto G10 (`capri-7.3.6`, commit `8bb3db1a`) já tem
+   CAMSS SM6115 + `s5k4h7`/`s5kgm1st`/`dw9719` como referência.
+5. **Flash/vibração**: confirmar fisicamente vibração (`pm8xxx_vib_ffmemless`) e LED
+   `white:flash`; se o LED não acender, implementar o boost do PMI632 (`schgm-flash@a600`
+   / `FLASH_ACTIVE` no charger) que o mainline ainda não tem.
+6. **Botões de volume/brilho e rotação**: conferir atalhos do Phosh (`gsd-media-keys`),
+   slider de brilho AW99703 e rotação automática (matriz de montagem do acelerômetro) com
+   o aparelho na mão.
+7. Validar/opcional: sessão **Sxmo** ultra-leve e/ou flavor Maemo Leste/Hildon.

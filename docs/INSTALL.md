@@ -32,15 +32,19 @@ pelo ABL da Motorola no kernel mainline. O roteiro que foi executado neste apare
    ip addr add 169.254.97.80/16 dev usb0
    (nc -l -p 9000 | gzip -dc | dd of=/dev/mmcblk0p77 bs=1M)
    ```
-   No host (Python `build/test/stream_sparse.py` expande a imagem sparse para raw):
+   No host (Python `mobile/scripts/stream_sparse.py` expande a imagem sparse para raw
+   e `mobile/scripts/send_tcp.py` envia):
    ```bash
-   python3 stream_sparse.py devuan-mobile-cebu-rootfs.sparse.img | gzip -1 | \
-       python3 send_tcp.py 169.254.97.80 9000
+   python3 mobile/scripts/stream_sparse.py devuan-mobile-cebu-rootfs.sparse.img | \
+       gzip -1 | python3 mobile/scripts/send_tcp.py 169.254.97.80 9000
    ```
+   Se o rootfs for gerado no próprio celular (seção abaixo), a imagem pode ser um
+   `gzip` de uma imagem ext4 raw (`mkfs.ext4 -d`), sem precisar de `stream_sparse.py`:
+   `gzip -dc rootfs.img.gz | python3 mobile/scripts/send_tcp.py ...`.
    (A imagem sparse tem 4 GiB de sistema de arquivos; o rootfs fica nos primeiros 4 GiB
    de `userdata`.)
 4. **Reiniciar** (o initramfs acha `LABEL=devuan-rootfs` e faz `switch_root`). Já no
-   Devuan, via console USB ou SSH (`devuan`/`devuan`):
+   Devuan, via console USB ou SSH (`devuan`/`1234`):
    ```bash
    sudo ./ondevice-wipe-android.sh --vbmeta-linux vbmeta-linux-64k.img
    sudo python3 mark-boot-successful.py
@@ -79,9 +83,28 @@ mais instalado no aparelho.
 # e build/devuan-mobile-cebu-checks.txt (init/systemd/versões-chave)
 ```
 
-O build roda em um volume Docker (`devuan-mobile-build`) — necessário porque `debootstrap`/`dpkg`
-não funcionam em bind mount do macOS — e copia os artefatos para `build/` com `docker cp`.
-O repositório é montado somente-leitura em `/repo` dentro do container.
+O build via Docker roda em um volume (`devuan-mobile-build`) — necessário porque
+`debootstrap`/`dpkg` não funcionam em bind mount do macOS — e copia os artefatos para
+`build/` com `docker cp`. O repositório é montado somente-leitura em `/repo` dentro do
+container.
+
+**Alternativa sem Docker/Colima (build 100% no próprio celular):** o celular já é Devuan
+arm64. Expanda a `userdata` (`apt install e2fsprogs && sudo resize2fs /dev/mmcblk0p77`),
+instale as ferramentas (`debootstrap gcc make flex bison libssl-dev libelf-dev bc dwarves
+cpio kmod rsync device-tree-compiler zstd pigz python3 git`) e copie o repositório
+(sem `build/`) para `/home/devuan/devuan-mobile`. Depois:
+```bash
+cd /home/devuan/devuan-mobile
+sudo env ROOT=/home/devuan/devuan-mobile BUILD=/home/devuan/rootfs-build \
+    KEYRING=/home/devuan/devuan-mobile/mobile/docker/devuan-archive-keyring.gpg \
+    ./mobile/scripts/build-rootfs.sh
+```
+Para gerar a imagem ext4 no celular: extraia o `.tar.zst` para `/home/devuan/rootfs-img`,
+copie `build/firmware/vendor` (do Mac) para `rootfs-img/lib/firmware`, acrescente ao
+`etc/inittab` a linha `TGS0:2345:respawn:/sbin/getty -L ttyGS0 115200 vt100`, rode
+`mkfs.ext4 -q -F -L devuan-rootfs -m 0 -d /home/devuan/rootfs-img /home/devuan/rootfs.img 4G`
+e comprima com `gzip -1`. O kernel (`kernel/cebu-dsbj/*.patch` + `boards/kernel-configs/cebu.fragment`)
+também compila nativamente no celular com `make -j4 Image.gz qcom/sm6115-motorola-cebu-dsbj.dtb`.
 
 ### 2. Instalar no aparelho
 

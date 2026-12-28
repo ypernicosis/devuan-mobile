@@ -7,6 +7,10 @@ polkit.addRule(function(action, subject) {
         subject.isInGroup("netdev")) {
         return polkit.Result.YES;
     }
+    if (action.id == "net.hadess.SensorProxy.claim-sensor" &&
+        subject.isInGroup("netdev")) {
+        return polkit.Result.YES;
+    }
     if ((action.id == "org.freedesktop.login1.suspend" ||
          action.id == "org.freedesktop.login1.suspend-multiple-sessions" ||
          action.id == "org.freedesktop.login1.hibernate" ||
