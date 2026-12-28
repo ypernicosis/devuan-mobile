@@ -13,6 +13,7 @@ mainline (7.4.0-rc6-next + patches DSBJ), com rootfs Devuan 6 Excalibur + Phosh 
 | `phone-phosh-live.png` | **Phosh na tela real do painel** (720×1640): lock screen com relógio, data, ícone de bateria e “Slide up to unlock”, capturado no próprio aparelho com `grim` no Wayland (`WAYLAND_DISPLAY=wayland-0`, sessão `devuan-mobile-phosh` com GPU Adreno 610, sem `WLR_RENDERER=pixman`) |
 | `phone-abl-boot-dmesg.log` | `dmesg` completo do boot pelo ABL: `simpledrm`/fbcon inicial, LCDB, `msm_dpu ... bound 5e94000.dsi`, `Initialized msm`, `fb0: msmdrmfb`, backlight `aw99703`, touch `focaltech-ft8006s-ts` baixando firmware (131.072 B → 52.028 B PRAM, chip id 0x86) e registrando `fts_ts`, `mmc0: new HS200 MMC card`, ext4 `mmcblk0p77` montado em `/newroot`, `switch_root`; GPU `a630_sqe.fw` carregado e **sem** `adreno_load_gpu ... failed` (zap `a610_zap.mbn` presente) |
 | `phone-linux-only-gpt.txt` | Atributos GPT após o boot: `boot_a` inativo (prio 2, active 0, succ 0) e `boot_b` ativo e *successful* (prio 3, active 1, retry 7, succ 1, unboot 0) — o ABL não decrementa mais o retry |
+| `phone-battery-charging.txt` | Bateria/carga funcionando no mainline: `qcom-qg` (QGauge PMI632) em 52%, 4,00 V, +0,72–0,95 A, `Charging`; `pm8150b-charger` (SMB5) online; UPower/Phosh mostram 52% carregando (~2,9 W, 4,5 h para 100%) |
 
 Complementos fora de `docs/evidence/` (em `build/`, ignorado pelo git):
 `build/devuan-mobile-cebu-boot.img` (sha256 `fb1d007b…c4514`), `build/kernel/*`,

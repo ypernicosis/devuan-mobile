@@ -30,7 +30,8 @@ Aparelho alvo: **Motorola Moto G9 Power XT2091-4** (`cebu`, SM6115/Snapdragon 66
 | Slot A/B sem esgotar tentativas | ✅ | atributos GPT de `boot_b`: prioridade 3, active, retry 7, successful, não-unbootable; conferido após reboot (não decrementa); script `mobile/scripts/mark-boot-successful.py` |
 | Wi-Fi / Bluetooth (WCN3990) | ⏳ | ainda não iniciado; requer firmware (`wlanmdsp.mbn` etc. em `modem_b/image`), remoteproc MPSS/GLINK e userspace (`rmtfs`, `tqftpserv`, `pd-mapper`, `iwd`/NetworkManager) |
 | Modem / telefonia / áudio / câmera / sensores | ⏳ | firmware/calibração preservados nas partições (`modem_b/image` tem 181 arquivos, `adsp.mdt`, `modem.mdt`, etc.); falta portar remoteproc/APR/ALSA e SSC |
-| Suspensão / carga / bateria | ⏳ | sem driver de suspensão nem controle de carga; o aparelho carrega no padrão do PMIC (não testado a fundo) |
+| Bateria / carga (QGauge + charger SMB5 do PMI632) | ✅ | `CONFIG_BATTERY_QCOM_QG=y` + `CONFIG_NVMEM_SPMI_SDAM=y` + patch 0005 (status pela corrente) + patch 0006 (suporte SMB5 no `qcom_smbx`, charger `pm8150b-charger`); UPower/Phosh mostram **52% carregando**, ~2,9 W, ~4,5 h para 100%; `qcom-qg` `current_now` +0,72→0,95 A, tensão 3,89→4,00 V (`docs/evidence/phone-battery-charging.txt`) |
+| Suspensão (`s2idle`/deep) | ⏳ | sem driver/validação de suspensão; não usar suspensão automática ainda |
 
 ## Evidências no repositório
 
@@ -62,6 +63,6 @@ Dados de identificação do aparelho: serial `0072096590`, slot ativo `_b`, boot
 
 1. Wi-Fi/Bluetooth (WCN3990) e modem/telefonia (MPSS + IPA/rmtfs/tqftpserv).
 2. Áudio (ADSP/APR/ALSA) e sensores (SSC).
-3. Câmera, suspensão (`s2idle`/deep), controle de carga e rotação.
+3. Câmera, suspensão (`s2idle`/deep), controle térmico/limites finos de carga e rotação.
 4. Empacotar imagem final de release (boot.img, rootfs sparse, checksums) e limpar
    artefatos de teste.

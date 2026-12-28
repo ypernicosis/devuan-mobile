@@ -33,6 +33,12 @@ CONFIG_INTERCONNECT_QCOM_RPMH=y
 CONFIG_QCOM_PMIC_GLINK=y
 CONFIG_RTC_CLASS=y
 CONFIG_RTC_DRV_PM8XXX=y
+# Medidor de bateria QGauge do PMI632 (a DTS do cebu já traz a curva OCV da bateria)
+# O QG usa o nvmem do PMIC (pmi632_sdam_2): o driver NVMEM_SPMI_SDAM precisa estar embutido.
+CONFIG_BATTERY_QCOM_QG=y
+CONFIG_NVMEM_SPMI_SDAM=y
+# Charger SMB5 do PMI632 (patch 0006: suporte SMB5 no qcom_smbx)
+CONFIG_CHARGER_QCOM_SMB2=y
 
 # --- Armazenamento (UFS interno + microSD) ---
 CONFIG_SCSI=y

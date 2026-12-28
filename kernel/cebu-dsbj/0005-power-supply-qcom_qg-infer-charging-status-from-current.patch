@@ -1,0 +1,34 @@
+From bc6850d9baf269432473a326d51091e260b73b9b Mon Sep 17 00:00:00 2001
+From: Devuan Mobile Builder <builder@devuan-mobile.invalid>
+Date: Mon, 28 Dec 2026 04:38:21 +0000
+Subject: [PATCH] power: supply: qcom_qg: infer charging status from current
+ without charger supply
+
+---
+ drivers/power/supply/qcom_qg.c | 10 +++++++++-
+ 1 file changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/power/supply/qcom_qg.c b/drivers/power/supply/qcom_qg.c
+index 071e29d4c..52fa04573 100644
+--- a/drivers/power/supply/qcom_qg.c
++++ b/drivers/power/supply/qcom_qg.c
+@@ -487,7 +487,15 @@ static int qg_get_property(struct power_supply *psy,
+ 		ret = power_supply_am_i_supplied(psy);
+ 		if (ret < 0 && ret != -ENODEV)
+ 			return ret;
+-		if (ret > 0)
++		if (ret > 0) {
++			val->intval = POWER_SUPPLY_STATUS_CHARGING;
++			return 0;
++		}
++		/*
++		 * Sem power-supply de charger (ex.: PMI632 SMB5 ainda sem driver
++		 * mainline), usa o sinal da corrente: positiva = carregando.
++		 */
++		if (qg_read_ibat(qg, &qg->ibat_ua) == 0 && qg->ibat_ua > 10000)
+ 			val->intval = POWER_SUPPLY_STATUS_CHARGING;
+ 		else
+ 			val->intval = POWER_SUPPLY_STATUS_DISCHARGING;
+-- 
+2.53.0
+

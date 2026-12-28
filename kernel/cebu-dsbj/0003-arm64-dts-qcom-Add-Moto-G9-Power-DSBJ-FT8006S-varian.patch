@@ -32,7 +32,7 @@ new file mode 100644
 index 000000000..fd01e3a3b
 --- /dev/null
 +++ b/arch/arm64/boot/dts/qcom/sm6115-motorola-cebu-dsbj.dts
-@@ -0,0 +1,132 @@
+@@ -0,0 +1,138 @@
 +// SPDX-License-Identifier: (GPL-2.0+ OR BSD-3-Clause)
 +/*
 + * Motorola Moto G9 Power (cebu) - DSBJ / FocalTech FT8006S variant.
@@ -82,6 +82,12 @@ index 000000000..fd01e3a3b
 +&pmi632_lcdb_ncp {
 +	regulator-min-microvolt = <6000000>;
 +	regulator-max-microvolt = <6000000>;
++};
++
++/* Sem driver mainline para o charger SMB5 do PMI632: o QGauge registra sozinho
++ * e deriva o estado de carga pelo sinal da corrente (patch 0005). */
++&pmi632_qgauge {
++	/delete-property/ power-supplies;
 +};
 +
 +&qup_spi0_default {

@@ -1,0 +1,38 @@
+# Moto G9 Power (cebu) — bateria e carga no kernel mainline (28/12/2026)
+# Coletado por SSH no Devuan (kernel 7.4.0-rc6-next + patches 0005/0006)
+# Drivers: qcom_qg (QGauge PMI632, patch 0005 + CONFIG_BATTERY_QCOM_QG/NVMEM_SPMI_SDAM)
+#          qcom_smbx SMB5 (charger PMI632/PM8150B, patch 0006 + CONFIG_CHARGER_QCOM_SMB2)
+
+# /sys/class/power_supply/pm8150b-charger:
+type=USB
+status=Charging
+online=1
+voltage_now=4693072      # uV (entrada USB)
+current_now=3001945      # uA (leitura USB_IN_I; escala do driver SMB5)
+
+# /sys/class/power_supply/qcom-qg:
+type=Battery
+status=Charging
+present=1
+voltage_now=4002320      # uV (subiu de ~3,89 V para ~4,00 V após habilitar a carga)
+current_now=724793       # uA (positivo = carregando; ~0,72 A e depois ~0,95 A com AICL)
+voltage_ocv=3890793      # uV
+capacity=52              # %
+temp=366                 # 0,1 °C -> 36,6 °C
+charge_full=6183000      # uAh
+charge_full_design=6000000
+voltage_max_design=4450000
+voltage_min_design=3400000
+
+# upower -d:
+#   Device: /org/freedesktop/UPower/devices/line_power_pm8150b_charger
+#   Device: /org/freedesktop/UPower/devices/battery_qcom_qg
+#     state:               charging
+#     energy-rate:         2.94489 W
+#     voltage:             3.99668 V
+#     time to full:        4.5 hours
+#     percentage:          52%
+
+# dmesg (relevante):
+#   qcom-qg / pm8150b-charger registrados sem erro; "Generation SMB5"
+#   UPower/Phosh passam a mostrar 52% e o ícone de carregando.
