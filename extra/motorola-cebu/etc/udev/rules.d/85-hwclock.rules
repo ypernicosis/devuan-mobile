@@ -1,0 +1,4 @@
+# O RTC do PMIC (rtc0) nao guarda a hora (SET_TIME falha e a leitura fica em
+# 1970). Este arquivo mascara /usr/lib/udev/rules.d/85-hwclock.rules para o
+# udev nao jogar o relogio do sistema para 1970 no boot; a hora vem do
+# fake-hwclock (ultimo desligamento) e e acertada por NTP quando a rede sobe.

@@ -2,3 +2,7 @@
 # Firmware não-livre necessário para Wi-Fi/BT/GPU (Adreno 610) em kernel mainline.
 firmware-qcom-soc
 firmware-misc-nonfree
+wireless-regdb
+util-linux-extra
+fake-hwclock
+ntpsec-ntpdate

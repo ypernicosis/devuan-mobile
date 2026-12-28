@@ -116,6 +116,10 @@ update-rc.d devuan-mobile-msm defaults
 # (que religava switches do WCD937x fora de hora, ex.: EAR + HPHL juntos).
 update-rc.d alsa-utils disable >/dev/null 2>&1 || true
 rm -f /var/lib/alsa/asound.state
+# O RTC do PMIC nao guarda a hora (SET_TIME falha): quem restaura a hora e o
+# fake-hwclock; o hwclock.sh leria o RTC zerado e voltaria para 1970.
+update-rc.d hwclock.sh disable >/dev/null 2>&1 || true
+rm -f /etc/adjtime
 EOS
 
 log "Limpando (APT, logs, temporários)"

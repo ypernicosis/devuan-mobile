@@ -1,0 +1,30 @@
+From 7d58d4e9d20f90328335d20852e59b8312886066 Mon Sep 17 00:00:00 2001
+From: Devuan Mobile Builder <builder@devuan-mobile.invalid>
+Date: Mon, 28 Dec 2026 17:20:05 +0000
+Subject: [PATCH] arm64: dts: qcom: cebu: set the Bluetooth local-bd-address
+
+The WCN3950 reports its dummy address 39:50:12:00:40:02, which makes
+btqca set HCI_QUIRK_USE_BDADDR_PROPERTY.  Provide the phone's real
+BD_ADDR (0C:EC:8D:CA:CC:48, androidboot.btmacaddr) in little-endian so the
+kernel programs it with QCA_SET_BDADDR during setup instead of needing
+btmgmt public-addr after boot.
+---
+ arch/arm64/boot/dts/qcom/sm6115-motorola-cebu.dtsi | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm6115-motorola-cebu.dtsi b/arch/arm64/boot/dts/qcom/sm6115-motorola-cebu.dtsi
+index 32e1f552b..3ed681d93 100644
+--- a/arch/arm64/boot/dts/qcom/sm6115-motorola-cebu.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm6115-motorola-cebu.dtsi
+@@ -196,6 +196,8 @@ &uart3 {
+  */
+ &bluetooth {
+ 	compatible = "qcom,wcn3950-bt";
++	/* BD_ADDR do aparelho (androidboot.btmacaddr), little-endian */
++	local-bd-address = [48 cc ca 8d ec 0c];
+ };
+ 
+ &soc {
+-- 
+2.53.0
+

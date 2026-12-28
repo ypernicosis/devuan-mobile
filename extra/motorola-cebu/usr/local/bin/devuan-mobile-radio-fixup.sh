@@ -40,71 +40,71 @@ if [ -n "$wifimac" ]; then
     fi
 fi
 
-# --- 2. Bluetooth WCN3950 -------------------------------------------------
-# O probe do hci_qca no boot ocorre cedo demais (esgota os 3 retries antes do
-# combo ser alimentado pelo Wi-Fi) e deixa o hci0 DOWN RAW. Depois que a
-# wlan0 sobe, paramos o bluetoothd, refazemos o bind do serdev serial0-0
-# (novo setup baixa qca/cmbtfw12.tlv + qca/cmnv12.bin), subimos o bluetoothd
-# de novo e gravamos o BD_ADDR da cmdline com `btmgmt public-addr` — que é o
-# que efetivamente liga o hci0 (hciconfig up sozinho dá EOPNOTSUPP). Se o
-# mgmt ainda estiver preso (acontece logo após o rebind), tentamos de novo a
-# cada 8 s até ~320 s de uptime; a partir daí o btmgmt responde na hora.
-btmac="$(printf '%s\n' "$cmdline" | sed -n 's/.*androidboot\.btmacaddr=\([0-9A-Fa-f:]\{17\}\).*/\1/p' | head -n1)"
-drv=/sys/bus/serial/drivers/hci_uart_qca
-
-i=0
-while [ ! -d /sys/class/bluetooth/hci0 ] && [ "$i" -lt 150 ]; do
-    i=$((i + 1))
-    sleep 0.2
-done
-sleep 1
-
-[ -x /etc/init.d/bluetooth ] && /etc/init.d/bluetooth stop >/dev/null 2>&1 || true
-sleep 0.5
-
-if [ -e "$drv/serial0-0" ]; then
-    echo serial0-0 > "$drv/unbind" 2>/dev/null || true
-    sleep 0.3
-    echo serial0-0 > "$drv/bind" 2>/dev/null || true
-    sleep 1
-fi
-
-# O bind dispara o setup do hci_qca (QCA Product ID, download de
-# cmbtfw12.tlv/cmnv12.bin; ~1 s). Espera terminar antes de falar com o mgmt.
-sleep 4
-
-[ -x /etc/init.d/bluetooth ] && /etc/init.d/bluetooth start >/dev/null 2>&1 || true
-sleep 3
-
-is_up() { hciconfig hci0 2>/dev/null | grep -q "UP RUNNING"; }
-try_btmgmt() {
-    [ -n "$btmac" ] && command -v btmgmt >/dev/null 2>&1 || return 1
-    timeout -k 1 "$1" btmgmt public-addr "$btmac" >/dev/null 2>&1
-}
-
-up=0
-i=0
-while [ "$i" -lt 2 ]; do
-    is_up && { up=1; break; }
-    if try_btmgmt 8; then echo "btmgmt public-addr $btmac ok (uptime $(cut -d. -f1 /proc/uptime)s)"; break; fi
-    sleep 3
-    is_up && { up=1; break; }
-    i=$((i + 1))
-done
-
-if ! is_up; then
-    while [ "$(cut -d. -f1 /proc/uptime)" -lt 420 ]; do
-        sleep 8
-        if try_btmgmt 8; then echo "btmgmt public-addr $btmac ok (fallback, uptime $(cut -d. -f1 /proc/uptime)s)"; break; fi
-        is_up && break
+# --- 1b. Hora via NTP (RTC sem bateria; fake-hwclock restaura a ultima hora) ---
+if command -v ntpdate >/dev/null 2>&1; then
+    i=0
+    while [ "$i" -lt 8 ]; do
+        if timeout -k 2 10 ntpdate -b pool.ntp.org >> "$LOG" 2>&1; then
+            echo "hora sincronizada via NTP: $(date -u)"
+            break
+        fi
+        i=$((i + 1))
+        sleep 3
     done
 fi
-sleep 1
+
+# --- 2. Bluetooth WCN3950 -------------------------------------------------
+# O combo WCN so responde ao hci_qca depois que o Wi-Fi (ath10k) o alimenta;
+# o probe do boot falha e deixa o hci0 em DOWN RAW.  O BD_ADDR vem do DT
+# (local-bd-address), entao basta refazer o bind do serdev depois que o
+# Wi-Fi subiu, esperar o setup QCA (cmbtfw12.tlv/cmnv12.bin) e subir o
+# bluetoothd. Repete ate ~300 s de uptime se necessario.
+drv=/sys/bus/serial/drivers/hci_uart_qca
+bt_uptime() { cut -d. -f1 /proc/uptime; }
+is_up() { hciconfig hci0 2>/dev/null | grep -q "UP RUNNING"; }
+hci_state() { hciconfig hci0 2>/dev/null | sed -n '3p' | tr -s ' \t' ' '; }
+hci_bdaddr() { hciconfig hci0 2>/dev/null | sed -n '2p' | sed 's/.*BD Address: //; s/ .*//'; }
+
+bt_cycle() {
+    i=0
+    while [ ! -d /sys/class/bluetooth/hci0 ] && [ "$i" -lt 100 ]; do
+        i=$((i + 1))
+        sleep 0.2
+    done
+    sleep 1
+    [ -x /etc/init.d/bluetooth ] && /etc/init.d/bluetooth stop >/dev/null 2>&1 || true
+    sleep 0.5
+    if [ -e "$drv/serial0-0" ]; then
+        echo serial0-0 > "$drv/unbind" 2>/dev/null || true
+        sleep 0.3
+        echo serial0-0 > "$drv/bind" 2>/dev/null || true
+    fi
+    # espera o hci0 existir e sair de INIT (setup QCA com retry interno)
+    i=0
+    while [ "$i" -lt 100 ]; do
+        if [ -d /sys/class/bluetooth/hci0 ] && ! hci_state | grep -q INIT; then
+            break
+        fi
+        i=$((i + 1))
+        sleep 0.2
+    done
+    echo "bt: pos-bind estado '$(hci_state)' bdaddr '$(hci_bdaddr)' (uptime $(bt_uptime)s)"
+    [ -x /etc/init.d/bluetooth ] && /etc/init.d/bluetooth start >/dev/null 2>&1 || true
+    sleep 3
+}
+
+bt_cycle
+i=0
+while ! is_up && [ "$(bt_uptime)" -lt 300 ]; do
+    echo "bt: ainda nao UP RUNNING (uptime $(bt_uptime)s, estado '$(hci_state)', bdaddr '$(hci_bdaddr)'); nova tentativa"
+    bt_cycle
+    i=$((i + 1))
+done
 
 if is_up; then
-    echo "hci0 UP RUNNING (uptime $(cut -d. -f1 /proc/uptime)s, $(timeout 4 hciconfig hci0 2>/dev/null | sed -n '2p' | tr -s ' \t' ' '))"
+    echo "hci0 UP RUNNING (uptime $(bt_uptime)s, BD Address $(hci_bdaddr), $(timeout 4 hciconfig hci0 2>/dev/null | sed -n '2p' | tr -s ' \t' ' '))"
 else
-    echo "AVISO: hci0 nao ficou UP RUNNING (uptime $(cut -d. -f1 /proc/uptime)s)"
+    echo "AVISO: hci0 nao ficou UP RUNNING (uptime $(bt_uptime)s, estado '$(hci_state)', bdaddr '$(hci_bdaddr)')"
 fi
 
 exit 0

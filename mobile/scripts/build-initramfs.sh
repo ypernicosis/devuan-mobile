@@ -50,7 +50,8 @@ chmod 755 /tmp/initramfs/init
 if [ -d /src/vendor-fw ]; then
     for f in qcom/sm6115/Motorola/cebu/focaltech_ts_fw_dsbj.bin \
              qcom/sm6115/Motorola/cebu/a610_zap.mbn \
-             FT8006U_Pramboot.bin; do
+             FT8006U_Pramboot.bin \
+             regulatory.db regulatory.db.p7s; do
         if [ -f "/src/vendor-fw/$f" ]; then
             mkdir -p "/tmp/initramfs/lib/firmware/$(dirname "$f")"
             cp -a "/src/vendor-fw/$f" "/tmp/initramfs/lib/firmware/$f"
