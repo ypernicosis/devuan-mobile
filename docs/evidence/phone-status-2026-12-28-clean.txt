@@ -1,0 +1,37 @@
+# validacao pos-instalacao-limpa 2026-12-28
+Warning: Permanently added '192.168.15.56' (ED25519) to the list of known hosts.
+[sudo] password for devuan: 7.4.0-rc6-next-20261207-g0db88c8b5422
+Mon Dec 28 23:00:15 UTC 2026
+464.97
+== wifi/bt
+    inet 192.168.15.56/24 brd 192.168.15.255 scope global dynamic noprefixroute wlan0
+	BD Address: 0C:EC:8D:CA:CC:48  ACL MTU: 1024:8  SCO MTU: 60:8
+	UP RUNNING 
+== rproc/rmtfs
+running running running 
+912 /usr/local/bin/rmtfs -r -P -s -S b
+917 /usr/local/bin/tqftpserv
+== sensores
++++ iio-sensor-proxy appeared
+=== Has accelerometer (orientation: normal, tilt: face-up)
+=== Has ambient light sensor (value: 38.000000, unit: lux)
+=== Has proximity sensor (near: 0)
+== audio
+ 0 [Power          ]: sm4250 - Motorola Moto G9 Power
+                      Motorola Moto G9 Power
+1106 /usr/bin/pipewire
+== input/led
+pm8xxx_vib_ffmemless|pm8941_pwrkey|pm8941_resin|fts_ts|gpio-keys|Motorola Moto G9 Power Headset Jack|
+white:flash 
+== polkit/udev/hook
+4
+2
+-rwxr-xr-x
+== autosuspend
+0
+0
+== firmware
+5
+== dpkg
+un  systemd        <none>       <none>       (no description available)
+1083
