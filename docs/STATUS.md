@@ -61,6 +61,8 @@ Dados de identificação do aparelho: serial `0072096590`, slot ativo `_b`, boot
 
 ## Próximos passos
 
+Levantamento detalhado dos drivers/firmwares/userspace que faltam: [`docs/DRIVERS.md`](DRIVERS.md).
+
 1. Wi-Fi/Bluetooth (WCN3990) e modem/telefonia (MPSS + IPA/rmtfs/tqftpserv).
 2. Áudio (ADSP/APR/ALSA) e sensores (SSC).
 3. Câmera, suspensão (`s2idle`/deep), controle térmico/limites finos de carga e rotação.
