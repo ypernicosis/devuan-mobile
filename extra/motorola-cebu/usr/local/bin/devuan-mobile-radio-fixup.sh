@@ -93,7 +93,7 @@ while [ "$i" -lt 2 ]; do
 done
 
 if ! is_up; then
-    while [ "$(cut -d. -f1 /proc/uptime)" -lt 320 ]; do
+    while [ "$(cut -d. -f1 /proc/uptime)" -lt 420 ]; do
         sleep 8
         if try_btmgmt 8; then echo "btmgmt public-addr $btmac ok (fallback, uptime $(cut -d. -f1 /proc/uptime)s)"; break; fi
         is_up && break

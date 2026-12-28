@@ -85,11 +85,13 @@ GNOME Text Editor, powersupply-gtk, Phosh Mobile Settings/Tour/Plugins, Phrog.
   retries antes do combo ser alimentado pelo Wi-Fi). O fixup refaz o bind do serdev
   `serial0-0` (com o `bluetoothd` parado e religado em seguida), grava o `BD_ADDR` de
   `androidboot.btmacaddr=` via `btmgmt public-addr` e liga o `hci0`. Detalhe: logo após
-  o bind o mgmt pode ficar preso por 1–4 min (o `btmgmt` pendura; `timeout -k` mata a
-  tentativa); o script tenta de novo a cada 8 s até ~320 s de uptime, quando o `btmgmt`
-  responde na hora, baixa o firmware de novo e sobe o `hci0`. Resultado:
-  `hci0 UP RUNNING`, `BD Address 0C:EC:8D:CA:CC:48`, `Powered: yes` (o Bluetooth pode
-  levar de ~30 s a ~5 min para subir depois do boot; Wi-Fi/modem não dependem disso).
+  o bind o mgmt pode ficar preso por 1–5 min (o `btmgmt` pendura; `timeout -k` mata a
+  tentativa); o script tenta de novo a cada 8 s até ~420 s de uptime. Em alguns boots
+  ele sobe sozinho; em outros o mgmt só responde depois disso — o contorno verificado é
+  rodar como root `btmgmt public-addr 0C:EC:8D:CA:CC:48`, que responde na hora, grava o
+  BD_ADDR, baixa `cmbtfw12.tlv`/`cmnv12.bin` de novo e sobe o `hci0`. Resultado:
+  `hci0 UP RUNNING`, `BD Address 0C:EC:8D:CA:CC:48`, `Powered: yes`. **Bring-up 100%
+  automático do Bluetooth ainda é intermitente** (Wi-Fi/modem não dependem disso).
 
 ### 2.5 Medições no aparelho (boot limpo, 3.588 MB visíveis)
 
@@ -101,6 +103,8 @@ GNOME Text Editor, powersupply-gtk, Phosh Mobile Settings/Tour/Plugins, Phrog.
   `gsd-*` ~70 MB.
 - Wi-Fi e modem sobem sozinhos no boot: `wlan0` presente e escaneando redes;
   `remoteproc0/1/2` (modem/adsp/cdsp) `running`; `rmtfs`/`tqftpserv` rodando.
+- Screenshot da sessão enxuta (lock screen, 720×1640, `grim` via SSH):
+  `docs/evidence/phone-phosh-slim.png`.
 
 ## 3. Limitações atuais e próximos passos
 
