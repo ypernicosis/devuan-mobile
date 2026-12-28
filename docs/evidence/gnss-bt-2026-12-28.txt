@@ -1,0 +1,23 @@
+# GNSS (gnss-bridged QMI LOC via QRTR) e Bluetooth Media1 — 2026-12-28
+Warning: Permanently added '192.168.15.56' (ED25519) to the list of known hosts.
+[sudo] password for devuan: == gnss-bridged probe
+location service: version 2, instance 0, node 0, port 98
+engine lock: locked clients (deprecated field) 0x1
+operation mode: standalone (4)
+predicted orbits (XTRA): QMI error 0x0001
+== gnss-bridged run log
+gnss-bridged: settings: GNSS on, client type 1, XTRA on (3 servers), GeoClue feed on (/run/gnss-bridged/nmea.sock), Droidloom feed on, starting position from beaconDB off (not written yet), start at boot on (applies once the service is installed)
+gnss-bridged: location service: version 2, node 0, port 98
+gnss-bridged: reading the engine lock: malformed QMI message: engine lock
+gnss-bridged: NMEA: serving /run/gnss-bridged/nmea.sock
+gnss-bridged: serving org.dmail.Location1 on org.dmail at /org/dmail (Droidloom)
+gnss-bridged: ready; the engine runs while anyone reads positions
+== geoclue
+enable=true
+enable=false
+== bluetooth
+	BD Address: 0C:EC:8D:CA:CC:48  ACL MTU: 1024:8  SCO MTU: 60:8
+	UP RUNNING 
+== bluez Media1
+org.bluez.Media1                    interface -         -                                                                                                                                                                                                                                           -
+.RegisterEndpoint                   method    oa{sv}    -                                                                                                                                                                                                                                           -
