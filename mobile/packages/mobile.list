@@ -1,31 +1,45 @@
-# Devuan Mobile - Phosh touch UI stack (Devuan Excalibur / arm64)
+# Devuan Mobile - stack móvel Phosh (Devuan Excalibur / arm64)
 # Instalado com --no-install-recommends por mobile/scripts/build-rootfs.sh
+#
+# Curadoria inspirada em postmarketOS/Nura, Mobian e LinuxPhoneApps:
+# apenas apps adaptativos (GTK4/libadwaita/libhandy) pensados para tela de
+# celular; os "apps de computador" (Nautilus, Eye of GNOME, Epiphany,
+# GNOME Console, lollypop, nm-applet) foram substituídos pelas
+# alternativas móveis (Portfolio, Loupe, Firefox + mobile-config, Blackbox,
+# Amberol) e por metapacotes explícitos no lugar de phosh-full.
 
 # --- Shell móvel (Phosh) ---
-phosh-full
+phosh-core
 phosh-phone
+phosh-pim
 phosh-mobile-settings
+phosh-mobile-tweaks
 phosh-tour
 phosh-plugins
+phosh-antispam
 phrog
 squeekboard
 phosh-osk-stub
 
-# --- Aplicativos de toque ---
-gnome-console
-gnome-text-editor
-nautilus
+# --- Aplicativos de toque (GTK4/libadwaita adaptativos) ---
+firefox-esr
+firefox-esr-mobile-config
+chatty
+gnome-calls
 gnome-contacts
 gnome-calendar
 gnome-weather
 gnome-maps
-eog
-loupe
 gnome-clocks
-powersupply-gtk
+gnome-calculator
+loupe
 portfolio-filemanager
-epiphany-browser
-firefox-esr
+blackbox-terminal
+gnome-text-editor
+amberol
+papers
+clapper
+powersupply-gtk
 
 # --- Wayland / sessão / portais ---
 seatd
@@ -33,6 +47,13 @@ xdg-desktop-portal-gtk
 xdg-desktop-portal-wlr
 xwayland
 wlr-randr
+
+# --- Áudio em chamadas / sensores / codecs ---
+callaudiod
+wys
+iio-sensor-proxy
+gstreamer1.0-libav
+gstreamer1.0-plugins-ugly
 
 # --- Diagnóstico e entrada (touchscreen / DRM / GPU) ---
 udev
@@ -50,7 +71,6 @@ wtype
 wl-clipboard
 
 # --- Rede, som, energia e conectividade ---
-network-manager-gnome
 bluez
 zram-tools
 feedbackd-device-themes

@@ -44,9 +44,18 @@ for a in $(/tmp/initramfs/bin/busybox --list); do
 done
 cp /src/init /tmp/initramfs/init
 chmod 755 /tmp/initramfs/init
-if [ -d /src/vendor-fw ] && [ -n "$(ls -A /src/vendor-fw 2>/dev/null)" ]; then
-    mkdir -p /tmp/initramfs/lib/firmware
-    cp -a /src/vendor-fw/. /tmp/initramfs/lib/firmware/
+# Só o firmware necessário ANTES do switch_root vai no initramfs (touch e GPU);
+# os firmwares grandes de modem/ADSP/CDSP/Venus ficam no rootfs (/lib/firmware)
+# para não inflar o ramdisk (o ABL reserva uma região limitada para kernel+ramdisk).
+if [ -d /src/vendor-fw ]; then
+    for f in qcom/sm6115/Motorola/cebu/focaltech_ts_fw_dsbj.bin \
+             qcom/sm6115/Motorola/cebu/a610_zap.mbn \
+             FT8006U_Pramboot.bin; do
+        if [ -f "/src/vendor-fw/$f" ]; then
+            mkdir -p "/tmp/initramfs/lib/firmware/$(dirname "$f")"
+            cp -a "/src/vendor-fw/$f" "/tmp/initramfs/lib/firmware/$f"
+        fi
+    done
 fi
 echo "root::0:0:root:/root:/bin/sh" > /tmp/initramfs/etc/passwd
 echo "devuan-initramfs" > /tmp/initramfs/etc/hostname

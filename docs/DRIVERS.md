@@ -1,5 +1,19 @@
 # Drivers e suporte que faltam no Moto G9 Power (cebu) — levantamento 28/12/2026
 
+> **Atualização (mesmo dia, após o levantamento):** os drivers de remoteproc/QRTR/GLINK/
+> IPA/PD-mapper, Wi-Fi (`ATH10K_SNOC`), Bluetooth (`BT_QCA`), áudio (SND_SOC/QDSP6/WCD937x/
+> WSA/SoundWire), Venus, WDT, Type-C e pinos LPI foram **embutidos (`=y`)** em
+> `boards/kernel-configs/cebu.fragment`; os firmwares de `modem_b/image` foram convertidos
+> com `pil-squasher` para `/lib/firmware/qcom/sm6115/Motorola/cebu/` (`adsp/cdsp/modem/
+> venus/ipa_fws.mbn`), o `wlanmdsp.mbn` + `bdwlan_cebu_ipa.bin` viraram
+> `ath10k/WCN3990/hw1.0/board-2.bin` (variante `Motorola_cebu`) e foram instalados
+> `wpasupplicant`, `iio-sensor-proxy`, `rmtfs` (master com `-S`) e `tqftpserv`.
+> Resultado: **ADSP/CDSP/MPSS sobem, QRTR funciona, Wi-Fi escaneia redes e Bluetooth
+> (WCN3950, patch DTS 0008) fica UP RUNNING** — ver `docs/STATUS.md` e `docs/UI.md`.
+> Continuam faltando de verdade: **IPA do SM6115** (bloqueia o ModemManager), **áudio**
+> (DTS/UCM/amp), **câmera** (CAMSS) e **sensores** (`libssc`/registro). O restante deste
+> documento é o levantamento original e deve ser lido com essa ressalva.
+
 Pesquisa feita no kernel em uso (`7.4.0-rc6-next` + patches em `kernel/cebu-dsbj/`),
 no `dmesg` do aparelho e nas partições de firmware do próprio celular (`modem_b/image`).
 Resumo: **o que falta não é só driver inexistente** — boa parte dos drivers já existe no

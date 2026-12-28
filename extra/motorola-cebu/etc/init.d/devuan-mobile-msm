@@ -1,0 +1,115 @@
+#!/bin/sh
+### BEGIN INIT INFO
+# Provides:          devuan-mobile-msm
+# Required-Start:    $local_fs $remote_fs
+# Required-Stop:     $local_fs
+# Default-Start:     2 3 4 5
+# Default-Stop:      0 1 6
+# Short-Description: rmtfs, tqftpserv e remoteprocs ADSP/CDSP/MPSS (cebu)
+# Description:       Sobe a pilha QRTR/GLINK/RMTFS do Moto G9 Power (cebu)
+#                    para destravar modem (MPSS), Wi-Fi/Bluetooth (WCN3990)
+#                    e a base de audio/sensores (ADSP/CDSP).
+### END INIT INFO
+
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+LOG=/var/log
+RMTFS=/usr/local/bin/rmtfs
+TQFTPSERV=/usr/local/bin/tqftpserv
+
+# O rootfs nao tem /lib/modules (tudo embutido no Image), entao os
+# firmwares (adsp/cdsp/modem/venus .mbn) ficam em /lib/firmware e sao
+# solicitados no probe do kernel (~0,9 s), antes do switch_root. O
+# remoteproc nao tenta de novo sozinho; este script inicia os rproc depois
+# que o rootfs esta montado, com rmtfs e tqftpserv ja servindo o MPSS.
+start_rproc() {
+	name="$1"
+	for r in /sys/class/remoteproc/remoteproc*; do
+		[ -r "$r/name" ] || continue
+		[ "$(cat "$r/name" 2>/dev/null)" = "$name" ] || continue
+		if [ "$(cat "$r/state" 2>/dev/null)" != "running" ]; then
+			echo start > "$r/state" 2>/dev/null || true
+		fi
+		i=0
+		while [ "$i" -lt 40 ]; do
+			[ "$(cat "$r/state" 2>/dev/null)" = "running" ] && return 0
+			i=$((i + 1))
+			usleep 100000 2>/dev/null || sleep 0.2
+		done
+		return 1
+	done
+	return 1
+}
+
+start_daemons() {
+	# /dev/qcom_rmtfs_mem1 e criado pelo udev a partir do no qcom,rmtfs-mem
+	i=0
+	while [ ! -e /dev/qcom_rmtfs_mem1 ] && [ "$i" -lt 50 ]; do
+		i=$((i + 1))
+		usleep 100000 2>/dev/null || sleep 0.2
+	done
+
+	slot="$(sed -n 's/.*androidboot\.slot_suffix=_\([a-z]\).*/\1/p' /proc/cmdline | head -n1)"
+	[ -n "$slot" ] || slot=b
+
+	if command -v pidof >/dev/null 2>&1; then
+		has() { pidof "$1" >/dev/null 2>&1; }
+	else
+		has() { pgrep -x "$1" >/dev/null 2>&1; }
+	fi
+
+	# rmtfs: -r somente leitura, -P usa /dev/disk/by-partlabel (modemst1/2,
+	# fsc, fsg[_slot]), -s sincroniza com o rproc MPSS (-mpss-pas).
+	if ! has rmtfs; then
+		setsid "$RMTFS" -r -P -s -S "$slot" > "$LOG/rmtfs.log" 2>&1 < /dev/null &
+	fi
+	if ! has tqftpserv; then
+		setsid "$TQFTPSERV" > "$LOG/tqftpserv.log" 2>&1 < /dev/null &
+	fi
+	usleep 500000 2>/dev/null || sleep 0.5
+
+	start_rproc adsp
+	start_rproc cdsp
+	start_rproc modem
+
+	# Wi-Fi MAC + Bluetooth dependem do combo WCN já alimentado pelo
+	# ath10k/modem; o fixup roda em segundo plano para não atrasar o boot.
+	if [ -x /usr/local/bin/devuan-mobile-radio-fixup.sh ]; then
+		setsid /usr/local/bin/devuan-mobile-radio-fixup.sh > /dev/null 2>&1 < /dev/null &
+	fi
+}
+
+stop_daemons() {
+	killall rmtfs 2>/dev/null || true
+	killall tqftpserv 2>/dev/null || true
+}
+
+case "$1" in
+	start)
+		start_daemons
+		;;
+	stop)
+		stop_daemons
+		;;
+	restart|reload|force-reload)
+		stop_daemons
+		usleep 300000 2>/dev/null || sleep 0.3
+		start_daemons
+		;;
+	status)
+		for p in rmtfs tqftpserv; do
+			if pidof "$p" >/dev/null 2>&1; then
+				echo "$p: rodando"
+			else
+				echo "$p: parado"
+			fi
+		done
+		for r in /sys/class/remoteproc/remoteproc*; do
+			[ -r "$r/name" ] && echo "$(cat "$r/name"): $(cat "$r/state")"
+		done
+		;;
+	*)
+		echo "Uso: $0 {start|stop|restart|status}" >&2
+		exit 3
+		;;
+esac
+exit 0

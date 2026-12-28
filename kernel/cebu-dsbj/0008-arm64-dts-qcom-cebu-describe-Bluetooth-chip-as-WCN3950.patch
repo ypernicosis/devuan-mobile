@@ -1,0 +1,35 @@
+From 4d573a0d6dc60a4879801550be191f4b14243176 Mon Sep 17 00:00:00 2001
+From: Devuan Mobile Builder <builder@devuan-mobile.invalid>
+Date: Mon, 28 Dec 2026 05:33:32 +0000
+Subject: [PATCH] arm64: dts: qcom: cebu: describe the Bluetooth chip as
+ WCN3950
+
+The Bluetooth controller on cebu reports product 0x0f, ROM 0x0102 and
+SoC version 0x40070120, which is a WCN3950 rather than a WCN3990. With
+qcom,wcn3990-bt the hci_qca driver requests the non-existent
+qca/crbtfw12.tlv; with qcom,wcn3950-bt it loads qca/cmbtfw12.tlv and
+qca/cmnv12.bin from linux-firmware.
+---
+ arch/arm64/boot/dts/qcom/sm6115-motorola-cebu.dtsi | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm6115-motorola-cebu.dtsi b/arch/arm64/boot/dts/qcom/sm6115-motorola-cebu.dtsi
+index 5080a2b15..5163a8c96 100644
+--- a/arch/arm64/boot/dts/qcom/sm6115-motorola-cebu.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm6115-motorola-cebu.dtsi
+@@ -174,3 +174,12 @@ qup_uart3_default: qup-uart3-default-state {
+ &uart3 {
+ 	pinctrl-0 = <&qup_uart3_default>;
+ };
++
++/* O chip de Bluetooth deste aparelho reporta product 0x0f / ROM 0x0102 /
++ * SoC 0x40070120: e um WCN3950 (apesar do DT downstream dizer wcn3990). Com
++ * qcom,wcn3990-bt o hci_qca pede qca/crbtfw12.tlv, que nao existe; com
++ * qcom,wcn3950-bt ele carrega qca/cmbtfw12.tlv + qca/cmnv12.bin.
++ */
++&bluetooth {
++	compatible = "qcom,wcn3950-bt";
++};
+-- 
+2.53.0
+

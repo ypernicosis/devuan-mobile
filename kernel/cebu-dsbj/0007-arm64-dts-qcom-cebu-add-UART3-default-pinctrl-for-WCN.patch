@@ -1,0 +1,53 @@
+From a0886a765fd187b4f439a0d7763f87ea562277f0 Mon Sep 17 00:00:00 2001
+From: Devuan Mobile Builder <builder@devuan-mobile.invalid>
+Date: Mon, 28 Dec 2026 05:16:39 +0000
+Subject: [PATCH] arm64: dts: qcom: cebu: add UART3 default pinctrl for WCN3990
+ BT
+
+The shared Motorola SM6115 dtsi only provides the UART3 sleep pinctrl
+state, leaving pinctrl-0 unset. Without muxing gpio8..11 to qup3 the
+Bluetooth HCI commands never reach the WCN3990 and hci_qca fails with
+"command 0xfc00 tx timeout". Add a default qup3 state for these pins.
+
+Also round awinic,iled-max-microamp from 25000 to 24800 uA (valid
+4800 + n*800 step) to silence the aw99703 DT warning.
+---
+ .../boot/dts/qcom/sm6115-motorola-cebu.dtsi    | 18 +++++++++++++++++-
+ 1 file changed, 17 insertions(+), 1 deletion(-)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm6115-motorola-cebu.dtsi b/arch/arm64/boot/dts/qcom/sm6115-motorola-cebu.dtsi
+index 8d6157d4b..5080a2b15 100644
+--- a/arch/arm64/boot/dts/qcom/sm6115-motorola-cebu.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm6115-motorola-cebu.dtsi
+@@ -129,7 +129,7 @@ aw99703: backlight@36 {
+ 		enable-gpios = <&pmi632_gpios 6 GPIO_ACTIVE_HIGH>;
+ 
+ 		awinic,led-strings = <3>;
+-		awinic,iled-max-microamp = <25000>;
++		awinic,iled-max-microamp = <24800>;
+ 		awinic,ocp-microamp = <3400000>;
+ 		awinic,inductor-nanohenry = <10000>;
+ 	};
+@@ -158,3 +158,19 @@ &venus {
+ &wifi {
+ 	qcom,calibration-variant = "Motorola_cebu";
+ };
++
++/* UART3 (WCN3990 Bluetooth): o dtsi comum so define o estado sleep; sem o
++ * pinctrl default os pinos gpio8..11 nao recebem a funcao qup3 e o HCI
++ * fica sem resposta (command 0xfc00 tx timeout). */
++&tlmm {
++	qup_uart3_default: qup-uart3-default-state {
++		pins = "gpio8", "gpio9", "gpio10", "gpio11";
++		function = "qup3";
++		drive-strength = <2>;
++		bias-disable;
++	};
++};
++
++&uart3 {
++	pinctrl-0 = <&qup_uart3_default>;
++};
+-- 
+2.53.0
+

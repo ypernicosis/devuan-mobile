@@ -95,7 +95,9 @@ log "Aplicando overlay extra/motorola-cebu"
 cp -a "$OVERLAY/." "$ROOTFS/"
 chmod 755 "$ROOTFS/usr/local/bin/devuan-mobile-session" \
           "$ROOTFS/usr/local/bin/devuan-mobile-info" \
-          "$ROOTFS/etc/init.d/devuan-mobile-phosh"
+          "$ROOTFS/usr/local/bin/devuan-mobile-radio-fixup.sh" \
+          "$ROOTFS/etc/init.d/devuan-mobile-phosh" \
+          "$ROOTFS/etc/init.d/devuan-mobile-msm"
 ln -sf /usr/share/zoneinfo/UTC "$ROOTFS/etc/localtime"
 
 log "Criando usuário padrão (devuan/devuan; root/toor) e habilitando sessão"
@@ -108,6 +110,7 @@ id devuan >/dev/null 2>&1 || useradd -m -s /bin/bash \
 echo 'root:toor' | chpasswd
 echo 'devuan:devuan' | chpasswd
 update-rc.d devuan-mobile-phosh defaults
+update-rc.d devuan-mobile-msm defaults
 EOS
 
 log "Limpando (APT, logs, temporários)"

@@ -16,6 +16,7 @@ DESC="Sessão móvel Phosh (Devuan Mobile)"
 USER=devuan
 PIDFILE=/run/$NAME.pid
 LOGDIR=/var/log/devuan-mobile
+RUNDIR=/run/devuan-mobile
 SESSION=/usr/local/bin/devuan-mobile-session
 
 [ -x "$SESSION" ] || exit 0
@@ -35,8 +36,10 @@ do_start() {
         log_failure_msg "usuário $USER não existe"
         return 1
     fi
-    # /run/user/<uid> precisa existir antes de trocar para o usuário comum.
-    install -d -m 700 -o "$USER" -g "$USER" "/run/user/$(id -u "$USER")"
+    # /run/devuan-mobile é o XDG_RUNTIME_DIR da sessão (o elogind limpa
+    # /run/user/<uid> porque esta sessão não vem do PAM/elogind).
+    rm -rf "$RUNDIR"
+    install -d -m 700 -o "$USER" -g "$USER" "$RUNDIR"
     install -d -m 755 "$LOGDIR"
     touch "$LOGDIR/session.log"
     chown "$USER:$USER" "$LOGDIR/session.log"

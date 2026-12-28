@@ -5,6 +5,15 @@
 # Teste em chroot (sem DRM): WLR_BACKENDS=headless WLR_RENDERER=pixman ...
 set -u
 
+# Diretório de runtime próprio (fora de /run/user/<uid>): como a sessão é
+# iniciada pelo SysV init e não por um login PAM/elogind, o elogind limpa
+# /run/user/1000 depois de alguns instantes e o socket wayland-0 some
+# debaixo do phoc. /run/devuan-mobile é criado pelo /etc/init.d e ninguém
+# mais mexe nele.
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/devuan-mobile}"
+mkdir -p "$XDG_RUNTIME_DIR" 2>/dev/null || true
+chmod 700 "$XDG_RUNTIME_DIR" 2>/dev/null || true
+
 # Garante um barramento D-Bus de sessão (o phoc e o phosh precisam dele).
 if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && command -v dbus-run-session >/dev/null 2>&1; then
     exec dbus-run-session -- "$0" "$@"
@@ -13,11 +22,8 @@ fi
 export XDG_CURRENT_DESKTOP=Phosh:GNOME
 export XDG_SESSION_TYPE=wayland
 export XDG_SESSION_DESKTOP=phosh
-export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 export WLR_BACKENDS="${WLR_BACKENDS:-drm,libinput}"
 export LIBSEAT_BACKEND="${LIBSEAT_BACKEND:-seatd}"
-mkdir -p "$XDG_RUNTIME_DIR" 2>/dev/null || true
-chmod 700 "$XDG_RUNTIME_DIR" 2>/dev/null || true
 
 PHOC_INI=/etc/phosh/phoc.ini
 [ -f "$PHOC_INI" ] || PHOC_INI=/usr/share/phosh/phoc.ini
@@ -29,6 +35,10 @@ cleanup() {
     for p in $PIDS; do kill "$p" 2>/dev/null || true; done
 }
 trap cleanup EXIT INT TERM
+
+# Remove socket antigo de uma sessão anterior; sem isso o loop abaixo vê o
+# wayland-0 órfão e inicia o phosh antes do phoc novo subir ("cannot open display").
+rm -f "$XDG_RUNTIME_DIR/wayland-0" "$XDG_RUNTIME_DIR/wayland-0.lock"
 
 /usr/bin/phoc -S -C "$PHOC_INI" > "$XDG_RUNTIME_DIR/phoc.log" 2>&1 &
 PHOC_PID=$!
@@ -45,6 +55,15 @@ if [ ! -S "$XDG_RUNTIME_DIR/wayland-0" ]; then
 fi
 export WAYLAND_DISPLAY=wayland-0
 
+# O dbus-daemon de sessão foi iniciado antes do WAYLAND_DISPLAY existir; sem
+# atualizar o ambiente de ativação, serviços ativados por D-Bus (GNOME Calls,
+# xdg-desktop-portal-gtk, etc.) sobem sem display e falham com
+# "cannot open display".
+if command -v dbus-update-activation-environment >/dev/null 2>&1; then
+    dbus-update-activation-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP \
+        XDG_SESSION_TYPE XDG_SESSION_DESKTOP XDG_RUNTIME_DIR 2>/dev/null || true
+fi
+
 # Teclado virtual: phosh-osk-stub é o padrão do Phosh 0.46; squeekboard fica de fallback.
 if command -v phosh-osk-stub >/dev/null 2>&1; then
     /usr/bin/phosh-osk-stub --allow-replacement > "$XDG_RUNTIME_DIR/osk.log" 2>&1 &
@@ -55,11 +74,12 @@ elif command -v squeekboard >/dev/null 2>&1; then
 fi
 
 # Daemons de sessão do GNOME usados pelo Phosh. Sem systemd/gnome-session nós os
-# iniciamos diretamente; os que precisam de elogind/upower apenas registram aviso
-# quando rodando em chroot.
-for d in gsd-a11y-settings gsd-color gsd-datetime gsd-housekeeping gsd-keyboard \
-         gsd-media-keys gsd-power gsd-rfkill gsd-screensaver-proxy \
-         gsd-usb-protection gsd-wwan gsd-wacom; do
+# iniciamos diretamente. Só o conjunto essencial para um celular: teclado/input,
+# teclas de mídia/hardware, energia, rfkill (avião) e inibição de tela.
+# Ficam de fora gsd-wacom (mesa digitalizadora), gsd-color (colord), gsd-wwan,
+# gsd-usb-protection, gsd-housekeeping, gsd-a11y-settings e gsd-datetime para
+# economizar ~60-70 MB de RAM num aparelho de 4 GB.
+for d in gsd-keyboard gsd-media-keys gsd-power gsd-rfkill gsd-screensaver-proxy; do
     if [ -x "/usr/libexec/$d" ]; then
         "/usr/libexec/$d" >/dev/null 2>&1 &
         PIDS="$PIDS $!"
