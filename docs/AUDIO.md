@@ -26,16 +26,28 @@ Estado: **reprodução e captura funcionando** pelo WCD937x/LPASS com UCM própr
 - **PipeWire**: `devuan-mobile-session` agora inicia `pipewire`, `wireplumber` e
   `pipewire-pulse` no `XDG_RUNTIME_DIR=/run/devuan-mobile`.
 
+- **Alto-falante principal**: smart PA **Awinic AW88258 (ID 0x1852)** em I2C1@0x34
+  com reset no GPIO 97, tocando pelo **MI2S primário** (PRI_MI2S_RX → lpi_i2s1 +
+  pads egpio 98..101). Driver `aw882xx-cebu.c` (patch 0013, adaptado do driver
+  do Moto G10 de Michael McAllister): carrega `aw882xx_spk_reg.bin` (tabela de
+  registradores do estoque do cebu, 144 B, CRC32 0x7b0f9fcb — idêntica à do Moto
+  G10), programa o trim dos eFuses, limita o ganho a -18 dB e monitora
+  temperatura/tensão. Testado: `loaded`, `speaker stream started, status=0x311,
+  attenuation=18 dB` com `Speaker Playback Volume=12` e `aplay` rc=0. O UCM tem o
+  device "Speaker" (prioridade 150; controle `PRI_MI2S_RX Audio Mixer MultiMedia1`).
+- **UCM/PipeWire no rootfs final**: o overlay `extra/motorola-cebu` já leva o UCM
+  e `lib/firmware/aw882xx_spk_reg.bin`; falta gerar a imagem nova e testar a
+  instalação limpa.
+
 Ainda **falta**:
 
-- **Alto-falante principal**: usa um amplificador smartpa **AW882xx em I2C1@0x34**
-  (reset gpio97, irq gpio112) alimentado pelo **MI2S primário** (SEC/PRIMARY MI2S
-  vindo do LPASS), sem driver mainline equivalente habilitado. Sem ele, só
-  ouvido/fone/mic funcionam.
 - **Áudio de chamada** (`VoiceMMode1` / Q6Voice): depende de SIM/ModemManager e de
   rotas específicas de voz (o `callaudiod` já está instalado).
-- Registrar o UCM + PipeWire no rootfs final (`build-rootfs.sh` aplica o overlay
-  `extra/motorola-cebu`), e testar fone/headset físicos.
+- Testar fisicamente fone/headset e o alto-falante (o amp reporta I2S ok, mas a
+  confirmação audível depende do aparelho).
+- Evitar que o `alsa-utils` restaure um `asound.state` antigo no boot (os
+  controles agora devem ser só do UCM; adicionar `update-rc.d alsa-utils disable`
+  no `build-rootfs.sh`).
 
 ## Patches de kernel envolvidos
 
@@ -50,6 +62,12 @@ Ainda **falta**:
 - `0011-soundwire-qcom-skip-ports-without-word-length.patch`: não programar portas
   cujo `qcom,ports-word-length` é `0xff` (no swr0 os port params ficam com `num=0`
   e disparavam WARN em `qcom_swrm_port_target` na captura).
+- `0012-arm64-dts-qcom-cebu-add-mi2s-speaker-link-and-aw88258-amp.patch`: pinctrl do
+  MI2S primário (`lpi_i2s1` + `egpio` gpio98..101), nó do amp em `i2c1@0x34`
+  (`motorola,cebu-aw882xx`, reset GPIO 97), `dai@10` do `q6afedai` para
+  `PRIMARY_MI2S_RX` e link "Speaker".
+- `0013-ASoC-codecs-add-cebu-aw88258-speaker-amplifier.patch`: driver
+  `sound/soc/codecs/aw882xx-cebu.c` (config `SND_SOC_AW882XX_CEBU=y`).
 - `devuan-mobile-audio-probe.sh`: re-probe tardio do `a730000.codec` (corrida do
   voto de clock do q6afe `0x100f4` nos primeiros segundos do ADSP; o `0009` já tem
   `assigned-clocks` para RX 22.5792 MHz e TX/VA 19.2 MHz e `qcom,dmic-sample-rate =

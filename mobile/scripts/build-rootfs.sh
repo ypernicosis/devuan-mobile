@@ -112,6 +112,10 @@ echo 'root:toor' | chpasswd
 echo 'devuan:devuan' | chpasswd
 update-rc.d devuan-mobile-phosh defaults
 update-rc.d devuan-mobile-msm defaults
+# O áudio é configurado pelo UCM/PipeWire; evita restaurar um asound.state antigo
+# (que religava switches do WCD937x fora de hora, ex.: EAR + HPHL juntos).
+update-rc.d alsa-utils disable >/dev/null 2>&1 || true
+rm -f /var/lib/alsa/asound.state
 EOS
 
 log "Limpando (APT, logs, temporários)"

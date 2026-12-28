@@ -1,0 +1,116 @@
+From 267d64297d8aa042000874592322e27710085808 Mon Sep 17 00:00:00 2001
+From: Devuan Mobile Builder <builder@devuan-mobile.invalid>
+Date: Mon, 28 Dec 2026 16:57:12 +0000
+Subject: [PATCH] arm64: dts: qcom: cebu: probe the AW882xx speaker amplifier
+ on i2c1
+
+The speaker smart PA sits on i2c1@0x34 with its reset line on GPIO 97.
+Describe it with the mainline aw88261 compatible so the driver reads the
+chip ID; the primary MI2S DAI link comes once the amplifier is usable.
+---
+ .../boot/dts/qcom/sm6115-motorola-cebu.dtsi   | 64 +++++++++++++++++++
+ 1 file changed, 64 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm6115-motorola-cebu.dtsi b/arch/arm64/boot/dts/qcom/sm6115-motorola-cebu.dtsi
+index f1196005c..32e1f552b 100644
+--- a/arch/arm64/boot/dts/qcom/sm6115-motorola-cebu.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm6115-motorola-cebu.dtsi
+@@ -134,6 +134,14 @@ aw99703: backlight@36 {
+ 		awinic,ocp-microamp = <3400000>;
+ 		awinic,inductor-nanohenry = <10000>;
+ 	};
++
++	/* Smart PA do alto-falante (AW88258, ID 0x1852; stock: awinic,aw882xx_smartpa) */
++	aw882xx: speaker-amp@34 {
++		compatible = "motorola,cebu-aw882xx";
++		reg = <0x34>;
++		#sound-dai-cells = <0>;
++		reset-gpios = <&tlmm 97 GPIO_ACTIVE_LOW>;
++	};
+ };
+ 
+ &remoteproc_adsp {
+@@ -170,6 +178,11 @@ qup_uart3_default: qup-uart3-default-state {
+ 		drive-strength = <2>;
+ 		bias-disable;
+ 	};
++	/* Pads compartilhados TLMM/LPASS do MI2S primario (amplificador) */
++	cebu_mi2s_egpio: cebu-mi2s-egpio-state {
++		pins = "gpio98", "gpio99", "gpio100", "gpio101";
++		function = "egpio";
++	};
+ };
+ 
+ &uart3 {
+@@ -429,6 +442,8 @@ wcd9375: audio-codec {
+ 	sound {
+ 		compatible = "qcom,qrb4210-rb2-sndcard";
+ 		model = "Motorola Moto G9 Power";
++		pinctrl-names = "default";
++		pinctrl-0 = <&cebu_mi2s_default &cebu_mi2s_egpio>;
+ 
+ 		audio-routing = "IN1_HPHL", "HPHL_OUT",
+ 				"IN2_HPHR", "HPHR_OUT",
+@@ -502,10 +517,59 @@ platform {
+ 				sound-dai = <&q6routing>;
+ 			};
+ 		};
++
++		speaker-dai-link {
++			link-name = "Speaker";
++
++			codec {
++				sound-dai = <&aw882xx>;
++			};
++
++			cpu {
++				sound-dai = <&q6afedai PRIMARY_MI2S_RX>;
++			};
++
++			platform {
++				sound-dai = <&q6routing>;
++			};
++		};
++	};
++};
++
++&q6afedai {
++	dai@10 {
++		reg = <PRIMARY_MI2S_RX>;
++		qcom,sd-lines = <0>;
+ 	};
+ };
+ 
+ &lpass_tlmm {
++			cebu_mi2s_default: cebu-mi2s-default-state {
++				clock-pins {
++					pins = "gpio6";
++					function = "i2s1_clk";
++					drive-strength = <8>;
++					bias-disable;
++					output-high;
++				};
++
++				word-select-pins {
++					pins = "gpio7";
++					function = "i2s1_ws";
++					drive-strength = <8>;
++					bias-disable;
++					output-high;
++				};
++
++				data-pins {
++					pins = "gpio8", "gpio9";
++					function = "i2s1_data";
++					drive-strength = <8>;
++					bias-disable;
++					output-high;
++				};
++			};
++
+ 			lpass_tx_swr_active: lpass-tx-swr-active-state {
+ 				clk-pins {
+ 					pins = "gpio0";
+-- 
+2.53.0
+
