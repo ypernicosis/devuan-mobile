@@ -1,0 +1,24 @@
+Warning: Permanently added '192.168.15.46' (ED25519) to the list of known hosts.
+[sudo] password for devuan: Mon Dec 28 17:47:55 UTC 2026
+== som
+ 0 [Power          ]: sm4250 - Motorola Moto G9 Power
+                      Motorola Moto G9 Power
+== regulatorio
+[    1.483231] cfg80211: Loading compiled-in X.509 certificates for regulatory database
+== bt
+	BD Address: 0C:EC:8D:CA:CC:48  ACL MTU: 1024:8  SCO MTU: 60:8
+	UP RUNNING 
+== sensores
++++ iio-sensor-proxy appeared
+=== Has accelerometer (orientation: undefined, tilt: face-up)
+=== Has ambient light sensor (value: 527.000000, unit: lux)
+=== Has proximity sensor (near: 1)
+=== No compass
+== input
+pm8941_pwrkey
+pm8941_resin
+fts_ts
+gpio-keys
+Motorola Moto G9 Power Headset Jack
+== audio UCM
+  0: Earpiece|  1: Speaker|  2: Headphones|  3: Mic|  4: HeadsetMic|
