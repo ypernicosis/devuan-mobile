@@ -1,0 +1,30 @@
+# status pós-kernel CAMSS (2026-12-28)
+Warning: Permanently added '192.168.15.57' (ED25519) to the list of known hosts.
+[sudo] password for devuan: 7.4.0-rc6-next-20261207-g83a5218224b4-dirty
+ 23:58:36 up 4 min,  0 users,  load average: 1.22, 0.53, 0.21
+Mon Dec 28 23:58:36 UTC 2026
+== camss
+/sys/bus/platform/drivers/i2c-qcom-cci
+/sys/bus/platform/drivers/qcom-camss
+/dev/i2c-0 /dev/i2c-1 /dev/i2c-2 /dev/media0 
+== wifi/bt
+    inet 192.168.15.57/24 brd 192.168.15.255 scope global dynamic noprefixroute wlan0
+	BD Address: 0C:EC:8D:CA:CC:48  ACL MTU: 1024:8  SCO MTU: 60:8
+	UP RUNNING 
+== gps
+2312 /usr/bin/gnss-bridged run
+srw-rw---- 1 root geoclue 0 Dec 28 23:57 /run/gnss-bridged/nmea.sock
+== sensores
++++ iio-sensor-proxy appeared
+=== Has accelerometer (orientation: undefined, tilt: face-up)
+=== Has ambient light sensor (value: 0.000000, unit: lux)
+=== No proximity sensor
+== audio
+ 0 [Power          ]: sm4250 - Motorola Moto G9 Power
+                      Motorola Moto G9 Power
+1758 /usr/bin/wireplumber
+== tela
+dpms=On bl=2047
+== input/led
+pm8xxx_vib_ffmemless|pm8941_pwrkey|pm8941_resin|fts_ts|gpio-keys|Motorola Moto G9 Power Headset Jack|
+white:flash 
