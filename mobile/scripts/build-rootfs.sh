@@ -112,13 +112,17 @@ chmod 755 "$ROOTFS/usr/local/bin/devuan-mobile-session" \
           "$ROOTFS/usr/local/bin/devuan-mobile-autosuspend" \
           "$ROOTFS/usr/local/bin/devuan-mobile-gps-test" \
           "$ROOTFS/usr/local/bin/devuan-mobile-webapp" \
+          "$ROOTFS/usr/local/bin/devuan-mobile-apps-setup" \
+          "$ROOTFS/usr/local/bin/devuan-mobile-ai" \
+          "$ROOTFS/etc/init.d/zramswap" \
           "$ROOTFS/etc/init.d/devuan-mobile-phosh" \
           "$ROOTFS/etc/init.d/devuan-mobile-msm" \
           "$ROOTFS/etc/init.d/devuan-mobile-resize" \
           "$ROOTFS/etc/init.d/gnss-bridged" \
           "$ROOTFS/usr/bin/gnss-bridged" \
           "$ROOTFS/etc/elogind/system-sleep/50-usb-gadget.sh"
-ln -sf /usr/share/zoneinfo/UTC "$ROOTFS/etc/localtime"
+# Fuso padrao do aparelho (o overlay ja traz etc/timezone e o symlink).
+ln -sf /usr/share/zoneinfo/America/Sao_Paulo "$ROOTFS/etc/localtime"
 
 log "Criando usuário padrão (devuan/1234; root/toor) e habilitando sessão"
 chroot "$ROOTFS" /bin/bash -eu <<'EOS'
@@ -137,9 +141,20 @@ update-rc.d devuan-mobile-phosh defaults
 update-rc.d devuan-mobile-msm defaults
 update-rc.d devuan-mobile-resize defaults
 mkdir -p /var/lib/gnss-bridged
+# Locale pt-BR (interface do Phosh/apps em portugues; teclado ABNT2 e fuso
+# America/Sao_Paulo tambem vem do overlay/dconf).
+sed -i 's/^# *pt_BR.UTF-8 UTF-8/pt_BR.UTF-8 UTF-8/' /etc/locale.gen 2>/dev/null || true
+locale-gen pt_BR.UTF-8 >/dev/null 2>&1 || true
+update-locale LANG=pt_BR.UTF-8 2>/dev/null || true
 # Padroes do aparelho via dconf (idle-delay 60 s; tela apaga/tranca e o
 # autosuspend suspende depois). O perfil e local.d vem no overlay.
 dconf update
+# Apps web (PWAs) iniciais no grid do usuario devuan (YouTube, WhatsApp,
+# Instagram, Gmail, Maps); perfis ficam em ~/.local/share/devuan-mobile-webapps.
+su -s /bin/sh devuan -c \
+    'HOME=/home/devuan XDG_DATA_HOME=/home/devuan/.local/share /usr/local/bin/devuan-mobile-apps-setup' \
+    >/dev/null 2>&1 || true
+chown -R devuan:devuan /home/devuan/.local 2>/dev/null || true
 # Flatpak/Flathub: repositorio pronto para instalar apps adaptativos
 # (o grid do Phosh recebe os .desktop pelos exports do Flatpak).
 if command -v flatpak >/dev/null 2>&1; then

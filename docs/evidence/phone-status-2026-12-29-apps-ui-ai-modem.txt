@@ -1,0 +1,271 @@
+# Apps/PWA, interface pt-BR/ABNT2, IA local (llama.cpp) e correção do crash do modem — 29/12/2026
+# Coletado no aparelho no boot final (auto-suspend ativo; 20:12 UTC) e nos testes desta rodada.
+== data / sistema
+ter 29 dez 2026 20:12:18 UTC
+ 17:12:18 up 0 min,  0 users,  load average: 1,29, 0,31, 0,10
+Linux devuan-cebu 7.4.0-rc6-next-20261207-gfe271e886634-dirty #6 SMP PREEMPT_DYNAMIC Tue Dec 29 18:14:04 UTC 2026 aarch64 GNU/Linux
+excalibur
+== modem: validação final (log /home/devuan/modem-test-valid.log)
+=== boot Tue Dec 29 19:54:57 UTC 2026 uptime=86 count_before=9
+MPSS_UP 7.234050
+CRASHES=0
+fw=QC_IMAGE_VERSION_STRING=WLAN.HL.3.2.4-00782-QCAHLSWMTPLZ-1.451186.3.512000.2 fwfiles=17 settle=1 datablock=sim mm=rodando
+rproc=modem:running adsp:running cdsp:running 
+wlan0=/sys/class/net/wlan0 ssid=	SSID: Omenas
+tqftp_reject=14
+=== boot Tue Dec 29 19:56:38 UTC 2026 uptime=86 count_before=8
+MPSS_UP 7.253713
+CRASHES=0
+fw=QC_IMAGE_VERSION_STRING=WLAN.HL.3.2.4-00782-QCAHLSWMTPLZ-1.451186.3.512000.2 fwfiles=17 settle=1 datablock=sim mm=rodando
+rproc=modem:running adsp:running cdsp:running 
+wlan0=/sys/class/net/wlan0 ssid=	SSID: Omenas
+tqftp_reject=14
+=== boot Tue Dec 29 19:58:20 UTC 2026 uptime=86 count_before=7
+MPSS_UP 7.294606
+CRASHES=0
+fw=QC_IMAGE_VERSION_STRING=WLAN.HL.3.2.4-00782-QCAHLSWMTPLZ-1.451186.3.512000.2 fwfiles=17 settle=1 datablock=sim mm=rodando
+rproc=modem:running adsp:running cdsp:running 
+wlan0=/sys/class/net/wlan0 ssid=	SSID: Omenas
+tqftp_reject=14
+=== boot Tue Dec 29 20:00:01 UTC 2026 uptime=86 count_before=6
+MPSS_UP 7.321943
+CRASHES=0
+fw=QC_IMAGE_VERSION_STRING=WLAN.HL.3.2.4-00782-QCAHLSWMTPLZ-1.451186.3.512000.2 fwfiles=17 settle=1 datablock=sim mm=rodando
+rproc=modem:running adsp:running cdsp:running 
+wlan0=/sys/class/net/wlan0 ssid=	SSID: Omenas
+tqftp_reject=14
+=== boot Tue Dec 29 20:01:43 UTC 2026 uptime=86 count_before=5
+MPSS_UP 7.253720
+CRASHES=0
+fw=QC_IMAGE_VERSION_STRING=WLAN.HL.3.2.4-00782-QCAHLSWMTPLZ-1.451186.3.512000.2 fwfiles=17 settle=1 datablock=sim mm=rodando
+rproc=modem:running adsp:running cdsp:running 
+wlan0=/sys/class/net/wlan0 ssid=	SSID: Omenas
+tqftp_reject=14
+=== boot Tue Dec 29 20:03:24 UTC 2026 uptime=86 count_before=4
+MPSS_UP 7.245806
+CRASHES=0
+fw=QC_IMAGE_VERSION_STRING=WLAN.HL.3.2.4-00782-QCAHLSWMTPLZ-1.451186.3.512000.2 fwfiles=17 settle=1 datablock=sim mm=rodando
+rproc=modem:running adsp:running cdsp:running 
+wlan0=/sys/class/net/wlan0 ssid=	SSID: Omenas
+tqftp_reject=14
+=== boot Tue Dec 29 20:05:06 UTC 2026 uptime=86 count_before=3
+MPSS_UP 7.338073
+CRASHES=0
+fw=QC_IMAGE_VERSION_STRING=WLAN.HL.3.2.4-00782-QCAHLSWMTPLZ-1.451186.3.512000.2 fwfiles=17 settle=1 datablock=sim mm=rodando
+rproc=modem:running adsp:running cdsp:running 
+wlan0=/sys/class/net/wlan0 ssid=	SSID: Omenas
+tqftp_reject=14
+=== boot Tue Dec 29 20:06:48 UTC 2026 uptime=86 count_before=2
+MPSS_UP 7.281137
+CRASHES=0
+fw=QC_IMAGE_VERSION_STRING=WLAN.HL.3.2.4-00782-QCAHLSWMTPLZ-1.451186.3.512000.2 fwfiles=17 settle=1 datablock=sim mm=rodando
+rproc=modem:running adsp:running cdsp:running 
+wlan0=/sys/class/net/wlan0 ssid=	SSID: Omenas
+tqftp_reject=14
+=== boot Tue Dec 29 18:11:40 UTC 2026 uptime=87 count_before=1
+MPSS_UP 7.346930
+CRASHES=0
+fw=QC_IMAGE_VERSION_STRING=WLAN.HL.3.2.4-00782-QCAHLSWMTPLZ-1.451186.3.512000.2 fwfiles=17 settle=1 datablock=sim mm=rodando
+rproc=modem:running adsp:running cdsp:running 
+wlan0=/sys/class/net/wlan0 ssid=	SSID: Omenas
+tqftp_reject=12
+=== boot Tue Dec 29 20:10:11 UTC 2026 uptime=86 count_before=0
+MPSS_UP 7.189902
+CRASHES=0
+fw=QC_IMAGE_VERSION_STRING=WLAN.HL.3.2.4-00782-QCAHLSWMTPLZ-1.451186.3.512000.2 fwfiles=17 settle=1 datablock=sim mm=rodando
+rproc=modem:running adsp:running cdsp:running 
+wlan0=/sys/class/net/wlan0 ssid=	SSID: Omenas
+tqftp_reject=14
+dmesg fatal hoje: 0 | crashes hoje: 0
+fw vendor sha256:       2 22a984444182df5eedd4f9925fd049d06ca7f184866beaaf7d3e7fbf75934eda 
+fwfiles: 17 | extras nobody: 0
+Connected to e8:45:8b:b7:71:f7 (on wlan0)
+	SSID: Omenas
+	freq: 5745.0
+modem=running adsp=running cdsp=running 
+ModemManager: 1096 /usr/sbin/ModemManager
+No modems were found
+== tqftpserv: rejeições por arquivo
+      1 /readonly/firmware/image/modem_pr/mcfg/configs/mcfg_hw/mbn_hw.dig (2), reject
+      1 /readonly/firmware/image/modem_pr/mcfg/configs/mcfg_sw/mbn_sw.dig (2), reject
+      4 /readwrite/datablock/id_00 (2), reject
+      2 /readwrite/datablock/slid_00 (2), reject
+      2 /readwrite/dhob.bin (2), reject
+      1 /readwrite/mot_rfs/imei_sv (2), reject
+      2 /readwrite/shob.bin (2), reject
+      1 /readwrite/ticf.bin (2), reject
+wlanmdsp requests: 0
+== init devuan-mobile-msm (trecho)
+	# rmtfs: -r somente leitura, -P usa /dev/disk/by-partlabel (modemst1/2,
+	# fsc, fsg[_slot]), -s sincroniza com o rproc MPSS (-mpss-pas).
+	if ! has rmtfs; then
+		setsid "$RMTFS" -r -P -s -S "$slot" > "$LOG/rmtfs.log" 2>&1 < /dev/null &
+	fi
+	if ! has tqftpserv; then
+		# /var/lib/tqftpserv e o diretorio de trabalho/readwrite do tqftpserv
+		# (mcfg.tmp etc.); o subdiretorio datablock precisa existir.
+		mkdir -p /var/lib/tqftpserv/datablock 2>/dev/null || true
+		chmod 700 /var/lib/tqftpserv /var/lib/tqftpserv/datablock 2>/dev/null || true
+		setsid "$TQFTPSERV" > "$LOG/tqftpserv.log" 2>&1 < /dev/null &
+	fi
+	# O MPSS arma um grace timer (~40 s) para o user PD wlan_process (ASID 1)
+	# ao subir; se o wlan_process nao registrar o virtual dog/heartbeat no root
+	# PD a tempo, o root PD gera "User-PD grace timer expired for wlan_process"
+	# e o remoteproc reinicia o modem (crash intermitente, ~48 s do boot, com
+	# o Wi-Fi caindo). Dar 3 s para rmtfs/tqftpserv/QRTR assentarem antes de
+	# iniciar adsp/cdsp/modem eliminou o crash nos testes (ver docs/MODEM.md).
+	sleep 3
+
+	start_rproc adsp
+	start_rproc cdsp
+	start_rproc modem
+== UI / idioma / teclado / fuso
+pt_BR.utf8
+America/Sao_Paulo
+/usr/share/zoneinfo/America/Sao_Paulo
+XKBMODEL="pc105"
+XKBLAYOUT="br"
+XKBVARIANT=""
+XKBOPTIONS=""
+phosh: LANGUAGE=pt_BR:pt:en
+phosh: XDG_SESSION_TYPE=wayland
+phosh: LANG=pt_BR.UTF-8
+phosh: XDG_CURRENT_DESKTOP=Phosh:GNOME
+org.gnome.desktop.input-sources sources = [('xkb', 'br')]
+org.gnome.desktop.input-sources xkb-options = @as []
+org.gnome.desktop.interface clock-format = '24h'
+org.gnome.desktop.interface clock-show-date = true
+org.gnome.desktop.interface clock-show-weekday = true
+org.gnome.desktop.datetime automatic-timezone = false
+org.gnome.desktop.session idle-delay = uint32 60
+org.gnome.system.location enabled = true
+== PWAs
+devuan-mobile-ai IA local             http://127.0.0.1:8080
+gmail            Gmail                https://mail.google.com/
+instagram        Instagram            https://www.instagram.com/
+maps             Google Maps          https://www.google.com/maps/
+whatsapp         WhatsApp             https://web.whatsapp.com/
+youtube          YouTube              https://m.youtube.com/
+org.gnome.Epiphany.WebApp_devuan-mobile-ai.desktop org.gnome.Epiphany.WebApp_gmail.desktop org.gnome.Epiphany.WebApp_instagram.desktop org.gnome.Epiphany.WebApp_maps.desktop org.gnome.Epiphany.WebApp_whatsapp.desktop org.gnome.Epiphany.WebApp_youtube.desktop 
+session.log: Could not find application for app-id: 0
+(/usr/libexec/xdg-desktop-portal:1559): xdg-desktop-portal-WARNING **: 15:10:31.725: Failed to load RealtimeKit property: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.RealtimeKit1 was not provided by any .service files
+(/usr/libexec/xdg-desktop-portal:1559): xdg-desktop-portal-WARNING **: 15:10:31.727: Failed to load RealtimeKit property: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.RealtimeKit1 was not provided by any .service files
+(/usr/libexec/xdg-desktop-portal:1559): xdg-desktop-portal-WARNING **: 15:10:31.729: Failed to load RealtimeKit property: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.RealtimeKit1 was not provided by any .service files
+error: fuse init failed: Can't mount path /run/devuan-mobile/doc
+(/usr/libexec/xdg-desktop-portal:1551): xdg-desktop-portal-WARNING **: 15:10:31.569: Document portal fuse mount point unknown: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name :1.39 was not provided by any .service files
+(/usr/libexec/xdg-desktop-portal:1551): xdg-desktop-portal-WARNING **: 15:10:32.012: Failed to load RealtimeKit property: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.RealtimeKit1 was not provided by any .service files
+(/usr/libexec/xdg-desktop-portal:1551): xdg-desktop-portal-WARNING **: 15:10:32.015: Failed to load RealtimeKit property: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.RealtimeKit1 was not provided by any .service files
+(/usr/libexec/xdg-desktop-portal:1551): xdg-desktop-portal-WARNING **: 15:10:32.018: Failed to load RealtimeKit property: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.RealtimeKit1 was not provided by any .service files
+== IA local
+-rwxr-xr-x 1 root root 40861 dez 29 17:11 /usr/local/bin/devuan-mobile-ai
+-rw-r--r-- 1 root root   282 dez 29 16:04 /usr/share/applications/devuan-mobile-ai.desktop
+llama-server: parado
+  iniciar: devuan-mobile-ai start   (ou abra 'IA local (llama.cpp)' no grid do Phosh)
+  swap:    disco 0/2047 MiB
+  temp max: 51 C
+total 941M
+-rw-r--r-- 1 devuan devuan 941M dez 29 16:41 Qwen2.5-1.5B-Instruct-Q4_K_M.gguf
+# Configuracao do devuan-mobile-ai (editavel; reinicie o servidor depois de mudar)
+# Modelos: qwen2.5-1.5b (padrao), qwen2.5-0.5b, llama3.2-1b, smollm2-360m, qwen2.5-3b
+# THREADS=6 deixa 2 dos 8 nucleos para o Phosh; 4 esquenta menos
+THREADS=6
+# CTX maior = mais RAM no KV cache (2048 e conservador para 4 GB)
+CTX=2048
+HOST=127.0.0.1
+PORT=8080
+MODEL=qwen2.5-1.5b
+swap zram module: modprobe: FATAL: Module zram not found in directory /lib/modules/7.4.0-rc6-next-20261207-gfe271e886634-dirty
+fstab:
+# UNCONFIGURED FSTAB FOR BASE SYSTEM
+/swapfile none swap sw 0 0
+swaps:
+Filename				Type		Size		Used		Priority
+/swapfile                               file		2097148		0		-1
+== sessão / autosuspend
+1122 dbus-run-session -- /usr/local/bin/devuan-mobile-session
+1128 /bin/sh /usr/local/bin/devuan-mobile-session
+1135 /usr/bin/phoc -S -C /etc/phosh/phoc.ini
+1164 /bin/sh /usr/local/bin/devuan-mobile-session
+1168 /usr/bin/phosh-osk-stub --allow-replacement
+1176 /usr/local/bin/devuan-mobile-autosuspend
+1178 /usr/libexec/phosh
+1579 /usr/libexec/xdg-desktop-portal-phosh
+-rwxr-xr-x 1 root root 72424 dez 28 22:02 /usr/local/bin/devuan-mobile-autosuspend
+autosuspend: 5 entrada(s); bateria=180s ac=900s once=0
+session.log (tail):
+dbus-daemon[1127]: [session uid=1000 pid=1127 pidfd=5] Activating service name='org.freedesktop.secrets' requested by ':1.37' (uid=1000 pid=1551 comm="/usr/libe
+** Message: 15:10:32.924: couldn't access control socket: /run/devuan-mobile/keyring/control: Arquivo ou diretório inexistente
+discover_other_daemon: 0dbus-daemon[1127]: [session uid=1000 pid=1127 pidfd=5] Successfully activated service 'org.freedesktop.secrets'
+dbus-daemon[1127]: [session uid=1000 pid=1127 pidfd=5] Successfully activated service 'org.freedesktop.portal.Desktop'
+Calls 48.2 starting up...
+su_source_port_create() returns 0xaba9b69e08f0
+dbus-daemon[1127]: [session uid=1000 pid=1127 pidfd=5] Activating service name='org.gnome.Contacts' requested by ':1.36' (uid=1000 pid=1517 comm="/usr/bin/gnome
+dbus-daemon[1127]: [session uid=1000 pid=1127 pidfd=5] Activating service name='org.gnome.evolution.dataserver.Sources5' requested by ':1.36' (uid=1000 pid=1517
+dbus-daemon[1127]: [session uid=1000 pid=1127 pidfd=5] Successfully activated service 'org.gnome.Contacts'
+dbus-daemon[1127]: [session uid=1000 pid=1127 pidfd=5] Successfully activated service 'org.gnome.evolution.dataserver.Sources5'
+dbus-daemon[1127]: [session uid=1000 pid=1127 pidfd=5] Activating service name='org.gnome.evolution.dataserver.AddressBook10' requested by ':1.36' (uid=1000 pid
+dbus-daemon[1127]: [session uid=1000 pid=1127 pidfd=5] Successfully activated service 'org.gnome.evolution.dataserver.AddressBook10'
+== memória / temperatura
+               total       usada       livre    compart.  buff/cache  disponível
+Mem.:           3587         766        2505         113         571        2821
+Swap:           2047           0        2047
+cpu0123-thermal=51 mapss-thermal=50 gpu-thermal=50 cpu7-thermal=50 
+== pendências de teste (arquivos temporários)
+ls: não foi possível acessar '/etc/init.d/zz-modem-test': Arquivo ou diretório inexistente
+ls: não foi possível acessar '/etc/rc2.d/*zz-modem-test': Arquivo ou diretório inexistente
+/home/devuan/modem-test-d1.log
+/home/devuan/modem-test.log
+/home/devuan/modem-test-valid.log
+
+== IA local: medição de geração via API (boot com Phosh ativo, 29/12/2026)
+modelo: qwen2.5-1.5b (Qwen2.5-1.5B-Instruct Q4_K_M, 940 MiB)
+llama-server: PID 9398, /health {"status":"ok"}, RSS 1081 MiB
+pedido: "Responda em portugues, em uma frase curta: o que e o sistema operacional Devuan?" (max_tokens=48)
+resposta: "O sistema operacional Devuan é uma distribuição de Linux baseada no Debian, projetada para oferecer flexibilidade e personalização."
+usage: completion_tokens=29 prompt_tokens=53 total_tokens=82
+timings: predicted_n=29 predicted_ms=3967.77 predicted_per_second=7.0569 prompt_n=53 prompt_per_second=12.7602
+elapsed total (curl): 8.19 s | temp. máx. logo depois: 64 °C | free: 2.9 GiB disponível
+swap: /swapfile 2 GiB ativo (291 MiB usados no teste) | kernel: CONFIG_ZRAM não definido (modprobe zram falha)
+web --no-start: Epiphany --application-mode --profile=/home/devuan/.local/share/devuan-mobile-webapps/org.gnome.Epiphany.WebApp_devuan-mobile-ai http://127.0.0.1:8080 (PID 9785)
+launcher oculto por app-id (NoDisplay=true): ~/.local/share/applications/org.gnome.Epiphany.WebApp_devuan-mobile-ai.desktop (+ cópia em xdg-desktop-portal/applications/)
+devuan-mobile-ai web --no-start (teste na véspera do boot final): "Abrindo http://127.0.0.1:8080 no Epiphany...", launcher criado, 0 erros "Could not find application for app-id" em /var/log/devuan-mobile/session.log
+
+== Modem: teste D1 (sem arquivos extras de modem_b, settle 3 s, ModemManager ativo, tqftpserv -d)
+=== boot Tue Dec 29 19:45:18 UTC 2026 uptime=86 count_before=4
+MPSS_UP 7.462181
+CRASHES=0
+fw=QC_IMAGE_VERSION_STRING=WLAN.HL.3.2.4-00782-QCAHLSWMTPLZ-1.451186.3.512000.2 fwfiles=17 extra=0 settle=2 mm=rodando
+rproc=modem:running adsp:running cdsp:running 
+wlan0=/sys/class/net/wlan0 ssid=	SSID: Omenas
+tqftp_reject=14 qdsp6m_lines=0 wlanmdsp_lines=3
+=== boot Tue Dec 29 19:46:59 UTC 2026 uptime=86 count_before=3
+MPSS_UP 7.151332
+CRASHES=0
+fw=QC_IMAGE_VERSION_STRING=WLAN.HL.3.2.4-00782-QCAHLSWMTPLZ-1.451186.3.512000.2 fwfiles=17 extra=0 settle=2 mm=rodando
+rproc=modem:running adsp:running cdsp:running 
+wlan0=/sys/class/net/wlan0 ssid=	SSID: Omenas
+tqftp_reject=14 qdsp6m_lines=0 wlanmdsp_lines=3
+=== boot Tue Dec 29 19:48:41 UTC 2026 uptime=86 count_before=2
+MPSS_UP 7.206105
+CRASHES=0
+fw=QC_IMAGE_VERSION_STRING=WLAN.HL.3.2.4-00782-QCAHLSWMTPLZ-1.451186.3.512000.2 fwfiles=17 extra=0 settle=2 mm=rodando
+rproc=modem:running adsp:running cdsp:running 
+wlan0=/sys/class/net/wlan0 ssid=	SSID: Omenas
+tqftp_reject=14 qdsp6m_lines=0 wlanmdsp_lines=3
+=== boot Tue Dec 29 19:50:22 UTC 2026 uptime=86 count_before=1
+MPSS_UP 7.217265
+CRASHES=0
+fw=QC_IMAGE_VERSION_STRING=WLAN.HL.3.2.4-00782-QCAHLSWMTPLZ-1.451186.3.512000.2 fwfiles=17 extra=0 settle=2 mm=rodando
+rproc=modem:running adsp:running cdsp:running 
+wlan0=/sys/class/net/wlan0 ssid=	SSID: Omenas
+tqftp_reject=14 qdsp6m_lines=0 wlanmdsp_lines=3
+=== boot Tue Dec 29 19:52:04 UTC 2026 uptime=86 count_before=0
+MPSS_UP 7.345866
+CRASHES=0
+fw=QC_IMAGE_VERSION_STRING=WLAN.HL.3.2.4-00782-QCAHLSWMTPLZ-1.451186.3.512000.2 fwfiles=17 extra=0 settle=2 mm=rodando
+rproc=modem:running adsp:running cdsp:running 
+wlan0=/sys/class/net/wlan0 ssid=	SSID: Omenas
+tqftp_reject=14 qdsp6m_lines=0 wlanmdsp_lines=3
+
+== Observação sobre a validação do modem
+10/10 boots limpos com o init final do devuan-mobile-msm (sem -d; log em /home/devuan/modem-test-valid.log acima) + 5/5 no D1 (com -d) = 15 boots limpos consecutivos sem os arquivos extras (20/20 incluindo o H1+H2 com extras). MPSS_UP entre 7,19 e 7,35 s; wlan0 associado em 5 GHz (SSID Omenas) em todos; 0 "grace timer expired" no dmesg; ModemManager ativo e "No modems were found". Um boot do log (count_before=1) registrou hora 18:11:40 UTC por o RTC ainda não ter sincronizado NTP, sem afetar o resultado.

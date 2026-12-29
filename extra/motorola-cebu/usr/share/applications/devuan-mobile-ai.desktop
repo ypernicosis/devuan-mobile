@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=IA local (llama.cpp)
+Comment=Chat local com modelos GGUF no celular (llama-server); inicia o servidor sob demanda
+Exec=/usr/local/bin/devuan-mobile-ai web
+Icon=applications-science
+Terminal=false
+Categories=Utility;Science;
+StartupNotify=false

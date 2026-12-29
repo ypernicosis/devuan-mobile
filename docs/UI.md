@@ -128,3 +128,67 @@ GNOME Text Editor, powersupply-gtk, Phosh Mobile Settings/Tour/Plugins, Phrog.
 - **Maemo Leste/Hildon**: mesma base Devuan Excalibur e visual realmente móvel/leve,
   mas exigiria adicionar o repositório deles (ou empacotar) e conviver com
   oFono/Telepathy em vez de ModemManager; candidato a "flavor" experimental.
+
+## 4. Idioma, teclado e fuso (29/12/2026)
+
+O usuário é brasileiro (ABNT2/pt-BR, fuso `America/Sao_Paulo`). O overlay
+`extra/motorola-cebu` passa a aplicar estes padrões no rootfs:
+
+| Item | Arquivo no overlay | Valor |
+|---|---|---|
+| Teclado do console/XKB | `etc/default/keyboard` | `XKBMODEL="pc105"`, `XKBLAYOUT="br"`, `XKBVARIANT=""`, `XKBOPTIONS=""`, `BACKSPACE="guess"` |
+| Fuso horário | `etc/timezone` + symlink `etc/localtime` | `America/Sao_Paulo` → `../usr/share/zoneinfo/America/Sao_Paulo` |
+| Teclado GNOME/Phosh e OSK | `etc/dconf/db/local.d/00-devuan-mobile` | `[org/gnome/desktop/input-sources]` `sources=[('xkb', 'br')]`, `xkb-options=@as []` |
+| Relógio do Phosh | idem | `[org/gnome/desktop/interface]` `clock-format='24h'`, `clock-show-date=true`, `clock-show-weekday=true` |
+| Fuso automático | idem | `[org/gnome/desktop/datetime]` `automatic-timezone=false` |
+
+- No XKB o layout `br` padrão já é **ABNT2**; por isso `XKBVARIANT=""` (não é
+  preciso usar a variante `abnt2`). O mesmo vale para o input-source
+  `('xkb', 'br')` ("Portuguese (Brazil)" nas configurações do GNOME).
+- O teclado virtual `phosh-osk-stub` (e o `gsd-keyboard`/`phoc`) segue o
+  input-source do GNOME: com `sources=[('xkb', 'br')]` ele já sobe em
+  pt-BR/ABNT2, sem precisar de configuração própria do OSK.
+- O `system-db:local` do dconf só vale enquanto o usuário não sobrescrever a
+  chave no dconf pessoal (`user-db:user` tem prioridade sobre o `local`).
+- O relógio usa o fuso do sistema via `/etc/localtime` (glibc/GLib); não depende
+  do `gsd-datetime`, que não roda na sessão enxuta. O `automatic-timezone=false`
+  é explícito para o fuso não mudar sozinho pela localização.
+
+### Como mudar depois
+
+```sh
+# Teclado (GNOME/Phosh): pelo painel de Regiao e Idioma (se instalado) ou:
+gsettings set org.gnome.desktop.input-sources sources "[('xkb', 'br')]"
+gsettings set org.gnome.desktop.input-sources xkb-options "[]"
+# Para voltar ao padrão do sistema (apaga a chave do usuário):
+gsettings reset org.gnome.desktop.input-sources sources
+
+# Relógio 12h/24h:
+gsettings set org.gnome.desktop.interface clock-format 12h   # ou 24h
+
+# Fuso horário (root; não há systemd/timedatectl no aparelho):
+ln -sf /usr/share/zoneinfo/America/Sao_Paulo /etc/localtime
+echo America/Sao_Paulo > /etc/timezone
+# reinicie a sessão para o painel/relógio reler o fuso:
+service devuan-mobile-phosh restart
+```
+
+Para ver o que está valendo: `gsettings get org.gnome.desktop.input-sources
+sources`, `gsettings get org.gnome.desktop.interface clock-format`,
+`readlink /etc/localtime` e `cat /etc/timezone`.
+
+### Idioma (locale pt-BR) — aplicado no build e na sessão
+
+- `mobile/packages/cebu.list` inclui `locales`; o `build-rootfs.sh` descomenta
+  `pt_BR.UTF-8 UTF-8` em `/etc/locale.gen`, roda `locale-gen pt_BR.UTF-8` e
+  `update-locale LANG=pt_BR.UTF-8` no chroot.
+- O `devuan-mobile-session` exporta `LANG=pt_BR.UTF-8` e
+  `LANGUAGE=pt_BR:pt:en` **antes** do `exec dbus-run-session` (quando o locale
+  existe em `locale -a`), então o `dbus-daemon`, o Phosh e os serviços
+  ativados por D-Bus herdam o idioma. Sem o locale gerado, nada é forçado
+  (evita avisos); por isso o aparelho atual recebeu `locales` + `locale-gen`
+  ao vivo também.
+- `TZ` não é necessário: glibc/GLib leem `/etc/localtime` (o build agora aponta
+  para `America/Sao_Paulo` em vez de UTC).
+- O `build-rootfs.sh` também cria os PWAs iniciais em `/home/devuan` rodando
+  `devuan-mobile-apps-setup` como usuário `devuan` (ver `docs/APPS.md`).

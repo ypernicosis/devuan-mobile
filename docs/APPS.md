@@ -22,32 +22,61 @@ rootfs e no grid do Phosh:
 
 ## 2. Apps web / PWA (atalho de site no grid, janela própria)
 
-Para serviços que só existem na web (YouTube, WhatsApp Web, e-mail, bancos via
-site, etc.) use o helper **`devuan-mobile-webapp`**, que cria um ícone no grid do
-Phosh e abre o site no Epiphany em **modo aplicativo** (`--application-mode`),
-com perfil isolado por app (cookies/login separados, sem barra de abas):
+Para serviços que só existem na web (YouTube, WhatsApp Web, Instagram, e-mail,
+bancos via site, etc.) use o helper **`devuan-mobile-webapp`**, que cria um ícone
+no grid do Phosh e abre o site no Epiphany em **modo aplicativo**
+(`--application-mode`), com perfil isolado por app (cookies/login separados, sem
+barra de abas):
 
 ```sh
-# criar (id, url, nome, ícone opcional)
+# criar/atualizar (id, url, nome, ícone opcional)
 devuan-mobile-webapp add youtube https://m.youtube.com/ "YouTube" web-browser
 devuan-mobile-webapp add whatsapp https://web.whatsapp.com/ "WhatsApp" web-browser
 
 # listar / remover
 devuan-mobile-webapp list
 devuan-mobile-webapp remove youtube
+
+# instalar/atualizar o conjunto padrão de PWAs (idempotente, como devuan)
+devuan-mobile-apps-setup
 ```
 
-O launcher fica em `~/.local/share/applications/devuan-webapp-<id>.desktop` e o
-perfil em `~/.local/share/devuan-mobile-webapps/org.gnome.Epiphany.WebApp_<id>`
-(o Epiphany exige o arquivo `.app` e o desktop file do portal em
-`~/.local/share/xdg-desktop-portal/applications/`; o helper cria os dois).
-Na primeira abertura o Epiphany leva alguns segundos (cria perfil/WebKit).
+O launcher fica em
+`~/.local/share/applications/org.gnome.Epiphany.WebApp_<id>.desktop` — o nome do
+arquivo é o **app-id** do Epiphany (`org.gnome.Epiphany.WebApp_<id>`), então o
+Phosh encontra o app e agrupa a janela no ícone certo (sem o erro
+`Could not find application for app-id 'org.gnome.Epiphany.WebApp_<id>'`). O
+perfil fica em
+`~/.local/share/devuan-mobile-webapps/org.gnome.Epiphany.WebApp_<id>` (com o
+arquivo `.app` que o Epiphany exige) e o mesmo `.desktop` é copiado para
+`~/.local/share/xdg-desktop-portal/applications/` (exigência do Epiphany 48
+para o portal DynamicLauncher). O helper também define `StartupWMClass` igual ao
+app-id e `Icon` (padrão `web-browser`).
 
-- Já vem um exemplo criado: **YouTube** (`m.youtube.com`).
+- **Conjunto padrão**: `devuan-mobile-apps-setup` (em `/usr/local/bin`) roda como
+  o usuário `devuan` (sem root, `HOME=/home/devuan`) e instala/atualiza, de
+  forma idempotente (não apaga logins/perfis): **YouTube** (`m.youtube.com`),
+  **WhatsApp Web** (`web.whatsapp.com`), **Instagram** (`www.instagram.com`),
+  **Gmail** (`mail.google.com`) e **Google Maps** (`www.google.com/maps/`).
+  Pode ser chamado no primeiro boot/overlay ou a qualquer momento; rode
+  `devuan-mobile-webapp list` para conferir. Para outros apps (ex.: Google
+  Drive), use `devuan-mobile-webapp add drive https://drive.google.com/ "Drive"`.
+- **Instalações antigas**: o launcher legado
+  `~/.local/share/applications/devuan-webapp-<id>.desktop` não batia com o
+  app-id do Epiphany. Rode `devuan-mobile-apps-setup` (para os apps padrão) ou
+  repita o `devuan-mobile-webapp add <id> <url> <nome>` de cada app: o helper
+  cria o launcher novo, remove o antigo e preserva o perfil. `remove <id>`
+  apaga o launcher novo, o legado, o arquivo do portal e o perfil; `list`
+  marca launchers antigos como `[legado; rode add de novo]`.
+- Na primeira abertura o Epiphany leva alguns segundos (cria perfil/WebKit).
 - Dica: use sempre a URL **mobile** do site (`m.youtube.com`, `m.facebook.com`,
   `web.whatsapp.com`) para a interface caber na tela.
 - Limitações: é WebKitGTK (não é Chrome); alguns sites podem pedir DRM
-  (Netflix/Spotify) ou notificações push que não funcionam 100%.
+  (Netflix/Spotify) ou notificações push que não funcionam 100%. Login Google
+  (Gmail/Drive/YouTube) pode ser recusado ou pedir verificação por considerar o
+  WebKitGTK um navegador não suportado — se acontecer, use o Firefox ESR para
+  esses serviços. WhatsApp Web e Instagram podem exibir aviso de navegador não
+  suportado (e chamadas de vídeo não são garantidas), mas a página costuma abrir.
 
 ## 3. Flatpak + Flathub (apps sandbox, versões mais novas)
 
@@ -103,6 +132,8 @@ Wayland). Neste aparelho:
 | App da Apple (iMessage, FaceTime, Apple Pay/Watch) | não existe equivalente |
 
 Arquivos de referência no overlay: `usr/local/bin/devuan-mobile-webapp`,
+`usr/local/bin/devuan-mobile-apps-setup`,
 `usr/share/applications/devuan-mobile-gps-test.desktop`, e no aparelho
-`~/.local/share/applications/devuan-webapp-youtube.desktop` (exemplo criado),
+`~/.local/share/applications/org.gnome.Epiphany.WebApp_youtube.desktop` (exemplo),
+`~/.local/share/xdg-desktop-portal/applications/org.gnome.Epiphany.WebApp_youtube.desktop`,
 `etc/dconf/profile/user` + `etc/dconf/db/local.d/00-devuan-mobile`.

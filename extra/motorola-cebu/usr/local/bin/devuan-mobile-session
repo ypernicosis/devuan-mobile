@@ -14,6 +14,14 @@ export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/devuan-mobile}"
 mkdir -p "$XDG_RUNTIME_DIR" 2>/dev/null || true
 chmod 700 "$XDG_RUNTIME_DIR" 2>/dev/null || true
 
+# Interface em pt-BR quando o locale estiver gerado (build-rootfs gera
+# pt_BR.UTF-8). Precisa vir antes do dbus-run-session para o dbus-daemon e
+# os serviços ativados por D-Bus herdarem o ambiente.
+if locale -a 2>/dev/null | grep -qi '^pt_BR\.utf-\?8$'; then
+    export LANG=pt_BR.UTF-8
+    export LANGUAGE=pt_BR:pt:en
+fi
+
 # Garante um barramento D-Bus de sessão (o phoc e o phosh precisam dele).
 if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && command -v dbus-run-session >/dev/null 2>&1; then
     exec dbus-run-session -- "$0" "$@"

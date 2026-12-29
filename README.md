@@ -12,7 +12,7 @@ versão **mobile touch screen do Devuan**, sem systemd, voltada ao
 - Toolchain nova e reproduzível: `mobile/` (Docker `linux/arm64` + `debootstrap` + overlay + empacotamento)
 - Protótipo histórico **sem flash**: `mobile/scripts/chroot-*.sh` (chroot via `adb`, só funciona com Android/LineageOS ainda instalado)
 
-> **Status (28/12/2026): Linux-only funcionando no aparelho.** O Android foi removido do
+> **Status (29/12/2026): Linux-only funcionando no aparelho.** O Android foi removido do
 > armazenamento interno e o Moto G9 Power inicia **direto pelo ABL da Motorola no kernel
 > Linux mainline** (sem U-Boot, sem Android), montando o rootfs **Devuan 6 Excalibur +
 > Phosh 0.46** em `userdata`. Funcionam no aparelho: **painel FT8006S (DRM/DSI) +
@@ -22,8 +22,12 @@ versão **mobile touch screen do Devuan**, sem systemd, voltada ao
 > e [docs/evidence/phone-abl-boot-dmesg.log](docs/evidence/phone-abl-boot-dmesg.log).
 > O caminho de boot validado é o **boot.img v1** (`gzip(Image)+DTB` anexado, `dtbo`
 > apagado, vbmeta Linux mínima, slot `b` marcado *successful* no GPT) — detalhes em
-> [docs/ABL.md](docs/ABL.md). Wi-Fi/BT, modem/telefonia, áudio, câmera e sensores ainda
-> estão pendentes ([docs/STATUS.md](docs/STATUS.md)).
+> [docs/ABL.md](docs/ABL.md). Também funcionam no aparelho: Wi‑Fi (5 GHz/hotspot), Bluetooth,
+> áudio, sensores, GPS (AP-side), Type‑C/carga, suspensão/painel, **interface em português
+> (pt‑BR, ABNT2, fuso São Paulo)**, **apps web/PWA** (YouTube, WhatsApp, Instagram, Gmail,
+> Maps) e **IA local** (llama.cpp + Qwen2.5‑1.5B). O crash intermitente do modem/Wi‑Fi foi
+> corrigido no init (`docs/MODEM.md`). Ainda pendentes: telefonia/dados móveis, câmera e
+> impressão digital ([docs/STATUS.md](docs/STATUS.md)).
 
 ## O que já funciona (verificado no aparelho)
 
@@ -36,7 +40,10 @@ versão **mobile touch screen do Devuan**, sem systemd, voltada ao
 | Touchscreen FocalTech FT8006S_AA SPI | ✅ toque funcionando na UI | `kernel/cebu-dsbj/0004` (SPI **v1.1.1**), dmesg `FocalTech FT8006S_AA touchscreen ready`, `input: fts_ts` |
 | Console USB ACM + rede USB ECM (SSH/transferência) | ✅ | `ttyGS0` (`/dev/cu.usbmodem*`), `usb0` `192.168.7.1/24`, SSH por IPv6 link-local |
 | Remoção completa do Android + slot A/B persistente | ✅ | `super`, `metadata`, `misc`, `recovery_*`, `boot_a`, `dtbo_*` descartados; vbmeta Linux mínima; `boot_b` GPT *successful* (`mark-boot-successful.py`) |
-| Wi-Fi/BT, modem/telefonia, áudio, câmera, sensores | ⏳ | firmware/calibração preservados; falta portar remoteproc/ALSA/SSC e userspace |
+| Wi‑Fi/BT (WCN3990/3950), áudio (LPASS/WCD937x/AW88258), sensores (SSC), GPS (QMI LOC), Type‑C/carga, suspensão (`s2idle`) com painel OK | ✅ | `docs/STATUS.md`, evidências 28–29/12 |
+| Apps móveis: PWAs (Epiphany), Flatpak/Flathub, UI pt‑BR (ABNT2, fuso SP, relógio 24 h), IA local (llama.cpp, Qwen2.5‑1.5B ~7 tok/s) | ✅ | `docs/APPS.md`, `docs/UI.md`, `docs/AI.md`, `docs/evidence/phone-status-2026-12-29-apps-ui-ai-modem.txt` |
+| Modem/telefonia | 🟡 crash do Wi‑Fi corrigido; sem SIM/dados | `docs/MODEM.md` (init com `sleep 3` + `/var/lib/tqftpserv/datablock`) |
+| Câmera (CAMSS/CCI prontos, sem drivers de sensor) e impressão digital FPC1020 | ⏳ | `docs/CAMERA.md`, `docs/FINGERPRINT.md` |
 
 Matriz completa: [docs/STATUS.md](docs/STATUS.md).
 

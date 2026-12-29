@@ -8,3 +8,21 @@ idle-delay=uint32 60
 # (com isso o MaxAccuracyLevel do agente deixa de ser 0 e o GeoClue aceita
 # pedidos de apps liberados em /etc/geoclue/conf.d/60-devuan-mobile-apps.conf).
 enabled=true
+
+[org/gnome/desktop/input-sources]
+# Teclado ABNT2 pt-BR: no XKB o layout 'br' padrao ja e ABNT2. O
+# phosh-osk-stub (teclado virtual) e o gsd-keyboard/phoc seguem este
+# input-source; equivale a "Portuguese (Brazil)" nas configuracoes do GNOME.
+sources=[('xkb', 'br')]
+xkb-options=@as []
+
+[org/gnome/desktop/interface]
+# Relogio do painel/tela de bloqueio do Phosh: 24 h, com data e dia da semana
+clock-format='24h'
+clock-show-date=true
+clock-show-weekday=true
+
+[org/gnome/desktop/datetime]
+# Fuso fixo America/Sao_Paulo (/etc/localtime): nao deixar o GNOME tentar
+# mudar o fuso sozinho pela localizacao (o gsd-datetime nem roda na sessao).
+automatic-timezone=false

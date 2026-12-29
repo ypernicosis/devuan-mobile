@@ -1,0 +1,10 @@
+# Devuan Mobile - teclado padrao do aparelho (ABNT2 / pt-BR).
+# No XKB o layout 'br' padrao ja e ABNT2 (nao usar XKBVARIANT="abnt2": a
+# variante "abnt2" existe, mas o default de 'br' ja inclui a mesma coisa).
+# O teclado virtual (phosh-osk-stub) segue o input-source do GNOME configurado
+# em /etc/dconf/db/local.d/00-devuan-mobile, nao este arquivo.
+XKBMODEL="pc105"
+XKBLAYOUT="br"
+XKBVARIANT=""
+XKBOPTIONS=""
+BACKSPACE="guess"

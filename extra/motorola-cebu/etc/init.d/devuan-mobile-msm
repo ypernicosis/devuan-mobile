@@ -63,9 +63,19 @@ start_daemons() {
 		setsid "$RMTFS" -r -P -s -S "$slot" > "$LOG/rmtfs.log" 2>&1 < /dev/null &
 	fi
 	if ! has tqftpserv; then
+		# /var/lib/tqftpserv e o diretorio de trabalho/readwrite do tqftpserv
+		# (mcfg.tmp etc.); o subdiretorio datablock precisa existir.
+		mkdir -p /var/lib/tqftpserv/datablock 2>/dev/null || true
+		chmod 700 /var/lib/tqftpserv /var/lib/tqftpserv/datablock 2>/dev/null || true
 		setsid "$TQFTPSERV" > "$LOG/tqftpserv.log" 2>&1 < /dev/null &
 	fi
-	usleep 500000 2>/dev/null || sleep 0.5
+	# O MPSS arma um grace timer (~40 s) para o user PD wlan_process (ASID 1)
+	# ao subir; se o wlan_process nao registrar o virtual dog/heartbeat no root
+	# PD a tempo, o root PD gera "User-PD grace timer expired for wlan_process"
+	# e o remoteproc reinicia o modem (crash intermitente, ~48 s do boot, com
+	# o Wi-Fi caindo). Dar 3 s para rmtfs/tqftpserv/QRTR assentarem antes de
+	# iniciar adsp/cdsp/modem eliminou o crash nos testes (ver docs/MODEM.md).
+	sleep 3
 
 	start_rproc adsp
 	start_rproc cdsp
