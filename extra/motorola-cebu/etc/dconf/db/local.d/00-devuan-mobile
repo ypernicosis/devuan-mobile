@@ -1,0 +1,10 @@
+# Devuan Mobile - padroes do aparelho (aplicados se o usuario nao mudar)
+[org/gnome/desktop/session]
+# Tela apaga/tranca apos 60 s de ociosidade (devuan-mobile-autosuspend)
+idle-delay=uint32 60
+
+[org/gnome/system/location]
+# Ligar servico de localizacao: o Phosh e o agente GeoClue do aparelho
+# (com isso o MaxAccuracyLevel do agente deixa de ser 0 e o GeoClue aceita
+# pedidos de apps liberados em /etc/geoclue/conf.d/60-devuan-mobile-apps.conf).
+enabled=true

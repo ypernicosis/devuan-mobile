@@ -1,17 +1,34 @@
 #!/bin/sh
-# O WirePlumber so registra os endpoints A2DP/HFP no BlueZ (org.bluez.Media1)
-# se o hci0 ja existir quando ele inicia. No cebu o controlador BT so sobe
-# ~30-45 s apos o boot (devuan-mobile-radio-fixup.sh); quando o hci0 ficar
-# UP RUNNING, reinicia o WirePlumber (o loop de respawn da sessao o traz de
-# volta e ele registra A2DP/HFP). Chamado pelo devuan-mobile-session.
+# Devuan Mobile - mantem A2DP/HFP (org.bluez.Media1) registrados no BlueZ.
+#
+# O WirePlumber so registra org.bluez.Media1 (A2DP/HFP) se o adaptador hci0 ja
+# estiver ligado (UP RUNNING no hciconfig e Powered=true no BlueZ) quando ele
+# inicia. No cebu o controlador WCN3950 so sobe ~25-45 s depois do boot
+# (devuan-mobile-radio-fixup.sh) e o BlueZ ainda leva alguns segundos para
+# energizar o adaptador; reiniciar o WirePlumber cedo demais nao adianta.
+# Este helper fica rodando dentro da sessao: quando hci0 estiver pronto e
+# Media1 faltar, reinicia o WirePlumber (o loop de respawn da sessao o traz
+# de volta) e confere; tambem conserta depois de retomar da suspensao.
 i=0
-while [ "$i" -lt 150 ]; do
-	if [ -d /sys/class/bluetooth/hci0 ] && timeout 3 hciconfig hci0 2>/dev/null | grep -q "UP RUNNING"; then
-		sleep 1
-		pkill -x wireplumber 2>/dev/null || true
-		exit 0
-	fi
+restarts=0
+while :; do
 	i=$((i + 1))
-	sleep 1
+	if [ -d /sys/class/bluetooth/hci0 ] && \
+	   timeout 3 hciconfig hci0 2>/dev/null | grep -q "UP RUNNING" && \
+	   timeout 3 busctl --system get-property org.bluez /org/bluez/hci0 \
+	       org.bluez.Adapter1 Powered 2>/dev/null | grep -q "b true"; then
+		if timeout 4 busctl --system call org.bluez / \
+		   org.freedesktop.DBus.ObjectManager GetManagedObjects 2>/dev/null | \
+		   grep -q "org.bluez.Media1"; then
+			restarts=0
+		elif [ "$restarts" -lt 5 ]; then
+			# deixa o BlueZ terminar de inicializar o adaptador
+			sleep 2
+			pkill -x wireplumber 2>/dev/null || true
+			restarts=$((restarts + 1))
+			sleep 6
+			continue
+		fi
+	fi
+	sleep 5
 done
-exit 0

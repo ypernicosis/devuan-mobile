@@ -22,6 +22,8 @@ fi
 export XDG_CURRENT_DESKTOP=Phosh:GNOME
 export XDG_SESSION_TYPE=wayland
 export XDG_SESSION_DESKTOP=phosh
+# Apps instalados via Flatpak (sistema ou usuario) aparecem no grid do Phosh.
+export XDG_DATA_DIRS="${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:/var/lib/flatpak/exports/share:$HOME/.local/share/flatpak/exports/share"
 export WLR_BACKENDS="${WLR_BACKENDS:-drm,libinput}"
 export LIBSEAT_BACKEND="${LIBSEAT_BACKEND:-seatd}"
 
@@ -114,6 +116,16 @@ for d in gsd-keyboard gsd-media-keys gsd-power gsd-rfkill gsd-screensaver-proxy;
         PIDS="$PIDS $!"
     fi
 done
+
+# Apagamento de tela e suspensao automatica: sem gnome-session o Phosh nao
+# tem o GnomeIdleMonitor (nada apaga a tela nem suspende sozinho). O daemon
+# observa /dev/input/event*, apaga/tranca aos idle-delay (60 s por padrao,
+# ver /etc/dconf/db/local.d/00-devuan-mobile) e suspende depois de 3 min na
+# bateria (15 min na tomada), parando se houver audio tocando.
+if [ -x /usr/local/bin/devuan-mobile-autosuspend ]; then
+    /usr/local/bin/devuan-mobile-autosuspend >> "$XDG_RUNTIME_DIR/autosuspend.log" 2>&1 &
+    PIDS="$PIDS $!"
+fi
 
 /usr/libexec/phosh > "$XDG_RUNTIME_DIR/phosh.log" 2>&1 &
 PIDS="$PIDS $!"

@@ -93,6 +93,9 @@ cat "$BUILD/devuan-mobile-cebu-checks.txt"
 
 log "Aplicando overlay extra/motorola-cebu"
 cp -a "$OVERLAY/." "$ROOTFS/"
+# O overlay pode vir de um checkout do usuario (ex.: uid 1000 no celular):
+# tudo que ele instala em /etc e /usr tem de pertencer ao root.
+chown -R root:root "$ROOTFS/etc" "$ROOTFS/usr"
 # Biblioteca do stack de sensores (libssc/libhexagonrpc) e dados do SSC do root
 # do rootfs (não do uid do host que montou o overlay).
 chown -R root:root "$ROOTFS/usr/share/qcom/sm6115/Motorola/cebu" 2>/dev/null || true
@@ -106,8 +109,12 @@ chmod 755 "$ROOTFS/usr/local/bin/devuan-mobile-session" \
           "$ROOTFS/usr/local/bin/tqftpserv" \
           "$ROOTFS/usr/local/bin/qrtr-lookup" \
           "$ROOTFS/usr/local/bin/devuan-mobile-bt-audio" \
+          "$ROOTFS/usr/local/bin/devuan-mobile-autosuspend" \
+          "$ROOTFS/usr/local/bin/devuan-mobile-gps-test" \
+          "$ROOTFS/usr/local/bin/devuan-mobile-webapp" \
           "$ROOTFS/etc/init.d/devuan-mobile-phosh" \
           "$ROOTFS/etc/init.d/devuan-mobile-msm" \
+          "$ROOTFS/etc/init.d/devuan-mobile-resize" \
           "$ROOTFS/etc/init.d/gnss-bridged" \
           "$ROOTFS/usr/bin/gnss-bridged" \
           "$ROOTFS/etc/elogind/system-sleep/50-usb-gadget.sh"
@@ -122,9 +129,23 @@ id devuan >/dev/null 2>&1 || useradd -m -s /bin/bash \
     -G sudo,video,render,input,audio,netdev,plugdev,bluetooth,dialout,cdrom,floppy devuan
 echo 'root:toor' | chpasswd
 echo 'devuan:1234' | chpasswd
+# Localizacao ligada por padrao no dconf do usuario: o Phosh e o agente
+# GeoClue e le org.gnome.system.location/enabled (default false). Sem isso o
+# GeoClue responde "Geolocation disabled for UID 1000" mesmo com apps liberados.
+su -s /bin/sh devuan -c 'HOME=/home/devuan gsettings set org.gnome.system.location enabled true' >/dev/null 2>&1 || true
 update-rc.d devuan-mobile-phosh defaults
 update-rc.d devuan-mobile-msm defaults
+update-rc.d devuan-mobile-resize defaults
 mkdir -p /var/lib/gnss-bridged
+# Padroes do aparelho via dconf (idle-delay 60 s; tela apaga/tranca e o
+# autosuspend suspende depois). O perfil e local.d vem no overlay.
+dconf update
+# Flatpak/Flathub: repositorio pronto para instalar apps adaptativos
+# (o grid do Phosh recebe os .desktop pelos exports do Flatpak).
+if command -v flatpak >/dev/null 2>&1; then
+    flatpak remote-add --if-not-exists flathub \
+        https://flathub.org/repo/flathub.flatpakrepo >/dev/null 2>&1 || true
+fi
 # GeoClue: usar o NMEA do gnss-bridged (QMI LOC via QRTR) como fonte de posicao
 sed -i 's|^# nmea-socket=.*|nmea-socket=/run/gnss-bridged/nmea.sock|' /etc/geoclue/geoclue.conf
 sed -i '/^\[modem-gps\]/,/^\[/ s/^enable=true/enable=false/' /etc/geoclue/geoclue.conf 2>/dev/null || true

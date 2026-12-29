@@ -1,0 +1,72 @@
+#!/usr/bin/python3
+# Devuan Mobile - teste de localizacao via GeoClue (/dev gps)
+#
+# Uso: devuan-mobile-gps-test [segundos]   (padrao 90)
+#
+# Pede posicao com precisao EXACT ao GeoClue (que le o NMEA do gnss-bridged em
+# /run/gnss-bridged/nmea.sock). Em casa o GPS pode nao ter fix e o GeoClue
+# devolve uma posicao aproximada por Wi-Fi (precisao de centenas de metros);
+# em ceu aberto a precisao cai para poucos metros quando ha fix de satelites.
+import sys
+import time
+
+import gi
+
+gi.require_version("Geoclue", "2.0")
+from gi.repository import Geoclue, GLib  # noqa: E402
+
+APP_ID = "devuan-mobile-gps-test"
+
+
+def getp(loc, name):
+    try:
+        v = loc.get_cached_property(name)
+        return v.unpack() if v is not None else None
+    except Exception:
+        return None
+
+
+def main():
+    secs = int(sys.argv[1]) if len(sys.argv) > 1 else 90
+    try:
+        simple = Geoclue.Simple.new_sync(APP_ID, Geoclue.AccuracyLevel.EXACT, None)
+    except Exception as e:
+        print(f"GeoClue indisponivel: {e}", flush=True)
+        return 1
+    print(f"Aguardando posicao do GeoClue por {secs}s (Ctrl+C para sair)...", flush=True)
+    ctx = GLib.MainContext.default()
+    t0 = time.time()
+    last = None
+    while time.time() - t0 < secs:
+        while ctx.pending():
+            ctx.iteration(False)
+        loc = simple.get_location()
+        if loc is not None:
+            lat = getp(loc, "Latitude")
+            lon = getp(loc, "Longitude")
+            acc = getp(loc, "Accuracy")
+            desc = getp(loc, "Description")
+            key = (lat, lon, acc)
+            if lat is not None and lon is not None and key != last:
+                last = key
+                print(
+                    f"lat={lat:.6f} lon={lon:.6f} precisao={acc if acc is not None else '?'} m"
+                    + (f" ({desc})" if desc else ""),
+                    flush=True,
+                )
+                # 0,0 e o valor inicial enquanto nenhuma fonte respondeu
+                if abs(lat) > 0.0001 or abs(lon) > 0.0001:
+                    if acc is not None and acc < 100:
+                        print("Precisao boa: provavel fix de GNSS/posicao real.", flush=True)
+                    else:
+                        print(
+                            "Precisao baixa (Wi-Fi/aproximada); va para ceu aberto "
+                            "e espere 30-120 s.",
+                            flush=True,
+                        )
+        time.sleep(1)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

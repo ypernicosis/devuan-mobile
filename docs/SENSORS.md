@@ -78,10 +78,16 @@ faz `chown -R root:root` do prefixo SSC e roda `ldconfig` no chroot.
 
 ## Pendências / próximos passos
 
+- **Corrida no boot (corrigida em 29/12)**: o `iio-sensor-proxy` enumera os
+  sensores do SSC uma única vez ao iniciar; se subisse antes de a proximidade
+  ficar pronta, anunciava `No proximity sensor` até o próximo restart. O
+  `devuan-mobile-sensors-start.sh` agora espera o
+  `ssccli --sensor proximity --timeout 2` devolver `measurement` antes de
+  iniciar o `iio-sensor-proxy`; no boot pós-kernel os três sensores aparecem.
 - **Matriz de montagem**: o firmware devolve matriz toda zero; o
-  iio-sensor-proxy cai na identidade (aviso `Mount matrix ... all 0`). Se a
-  rotação automática do Phosh girar nos sentidos errados, ajustar
-  `ACCEL_MOUNT_MATRIX` numa regra udev para `/dev/fastrpc-adsp`.
+  iio-sensor-proxy cai na identidade (aviso `Mount matrix ... all 0`). A regra
+  udev do `fastrpc-adsp` aplica `ACCEL_MOUNT_MATRIX="-1, 0, 0; 0, -1, 0; 0, 0, 1"`
+  (sensor girado 180°); conferir a rotação automática com o aparelho na mão.
 - O magnetômetro/bússola não é exposto (`UNKNOWN`); o registro tem arquivos
   `ak0991x`, mas o sensor não foi detectado pelo SSC (talvez ausente neste
   aparelho).

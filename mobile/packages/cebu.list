@@ -14,3 +14,11 @@ libgudev-1.0-0
 libpolkit-gobject-elogind-1-0
 qrtr-tools
 wpasupplicant
+iw
+dnsmasq-base
+network-manager-config-connectivity-debian
+e2fsprogs
+dconf-cli
+epiphany-browser
+gnome-console
+flatpak

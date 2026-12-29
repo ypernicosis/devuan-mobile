@@ -89,8 +89,9 @@ O build via Docker roda em um volume (`devuan-mobile-build`) — necessário por
 container.
 
 **Alternativa sem Docker/Colima (build 100% no próprio celular):** o celular já é Devuan
-arm64. Expanda a `userdata` (`apt install e2fsprogs && sudo resize2fs /dev/mmcblk0p77`),
-instale as ferramentas (`debootstrap gcc make flex bison libssl-dev libelf-dev bc dwarves
+arm64. O rootfs agora expande sozinho no boot (`/etc/init.d/devuan-mobile-resize`); se
+precisar fazer à mão: `apt install e2fsprogs && sudo resize2fs /dev/mmcblk0p77`.
+Instale as ferramentas (`debootstrap gcc make flex bison libssl-dev libelf-dev bc dwarves
 cpio kmod rsync device-tree-compiler zstd pigz python3 git`) e copie o repositório
 (sem `build/`) para `/home/devuan/devuan-mobile`. Depois:
 ```bash

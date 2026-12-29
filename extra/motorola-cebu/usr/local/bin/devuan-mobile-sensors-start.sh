@@ -32,6 +32,20 @@ sleep 0.3
 setsid sh -c "while :; do /usr/bin/hexagonrpcd -f /dev/fastrpc-adsp -d adsp -R '$PREFIX' >> '$LOG/hexagonrpcd-rootpd.log' 2>&1; sleep 2; done" >/dev/null 2>&1 < /dev/null &
 setsid sh -c "while :; do /usr/bin/hexagonrpcd -f /dev/fastrpc-adsp -d adsp -s -R '$PREFIX' >> '$LOG/hexagonrpcd-sensorspd.log' 2>&1; sleep 2; done" >/dev/null 2>&1 < /dev/null &
 sleep 1
+# Espera o SSC responder de fato (proximidade/luz/acelerometro). O
+# iio-sensor-proxy enumera os sensores do SSC uma unica vez ao iniciar; se
+# subir antes da proximidade ficar pronta, ele anuncia "No proximity sensor"
+# ate o proximo restart. ssccli --sensor proximity usa a mesma libssc e
+# devolve "measurement: NEAR/FAR" quando o sensor esta operacional.
+i=0
+while [ "$i" -lt 90 ]; do
+    if timeout 4 ssccli --sensor proximity --timeout 2 2>/dev/null | grep -q "measurement"; then
+        break
+    fi
+    i=$((i + 1))
+    sleep 1
+done
+sleep 1
 setsid sh -c "while :; do /usr/libexec/iio-sensor-proxy >> '$LOG/iio-sensor-proxy.log' 2>&1; sleep 2; done" >/dev/null 2>&1 < /dev/null &
 
 exit 0

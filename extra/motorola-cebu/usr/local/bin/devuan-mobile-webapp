@@ -1,0 +1,98 @@
+#!/bin/sh
+# Devuan Mobile - "apps web" (PWA) com o Epiphany/WebKitGTK
+#
+# Cria um icone no grid do Phosh que abre o site em modo aplicativo
+# (--application-mode), com perfil isolado por app em
+# ~/.local/share/devuan-mobile-webapps/org.gnome.Epiphany.WebApp_<id>
+# (o Epiphany exige esse prefixo). Funciona bem com sites mobile
+# (m.youtube.com, web.whatsapp.com, ...) sem precisar de Android/Flatpak.
+#
+# Uso:
+#   devuan-mobile-webapp add <id> <url> [nome] [icone]
+#   devuan-mobile-webapp list
+#   devuan-mobile-webapp remove <id>
+#
+# Exemplo:
+#   devuan-mobile-webapp add youtube https://m.youtube.com/ "YouTube" web-browser
+set -u
+
+DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
+APPS="$DATA/applications"
+PROFILES="$DATA/devuan-mobile-webapps"
+
+usage() {
+    sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
+    exit "${1:-2}"
+}
+
+valid_id() {
+    case "$1" in
+        ""|*[!a-z0-9._-]*) return 1 ;;
+    esac
+    return 0
+}
+
+case "${1:-}" in
+add)
+    [ $# -ge 3 ] || usage 1
+    id="$2"; url="$3"; name="${4:-$id}"; icon="${5:-web-browser}"
+    valid_id "$id" || { echo "id invalido (use a-z, 0-9, ., _, -): $id" >&2; exit 1; }
+    case "$url" in
+        http://*|https://*) ;;
+        *) echo "url precisa comecar com http:// ou https://" >&2; exit 1 ;;
+    esac
+    webapp_id="org.gnome.Epiphany.WebApp_$id"
+    profile="$PROFILES/$webapp_id"
+    portal_dir="$DATA/xdg-desktop-portal/applications"
+    mkdir -p "$APPS" "$profile" "$portal_dir"
+    # O Epiphany exige o arquivo .app no perfil para reconhece-lo como web app.
+    : > "$profile/.app"
+    # No campo Exec, '%' e codigo de campo do .desktop: escapa como '%%'.
+    url_exec=$(printf '%s' "$url" | sed 's/%/%%/g')
+    profile_exec=$(printf '%s' "$profile" | sed 's/%/%%/g')
+    desc="$name - app web (Epiphany)"
+    launcher="$APPS/devuan-webapp-$id.desktop"
+    portal_file="$portal_dir/$webapp_id.desktop"
+    cat > "$launcher" <<EOF
+[Desktop Entry]
+Type=Application
+Name=$name
+Comment=$desc
+Exec=/usr/bin/epiphany --application-mode --profile=$profile_exec "$url_exec"
+Icon=$icon
+Terminal=false
+Categories=Network;WebBrowser;
+StartupNotify=true
+X-Devuan-Mobile-WebApp=true
+EOF
+    # O Epiphany consulta o portal (DynamicLauncher) pelo desktop file do app.
+    cp "$launcher" "$portal_file"
+    chmod 644 "$launcher" "$portal_file"
+    echo "app web '$name' criado: $launcher"
+    echo "abra pelo grid do Phosh (pode levar alguns segundos na primeira vez)"
+    ;;
+list)
+    found=0
+    for f in "$APPS"/devuan-webapp-*.desktop; do
+        [ -f "$f" ] || continue
+        found=1
+        id=$(basename "$f" .desktop | sed 's/^devuan-webapp-//')
+        name=$(sed -n 's/^Name=//p' "$f" | head -1)
+        url=$(sed -n 's/.*"\(https\?:\/\/[^"]*\)".*/\1/p' "$f" | head -1)
+        printf '%-16s %-20s %s\n' "$id" "$name" "$url"
+    done
+    [ "$found" = 1 ] || echo "nenhum app web instalado"
+    ;;
+remove)
+    [ $# -eq 2 ] || usage 1
+    id="$2"
+    valid_id "$id" || { echo "id invalido: $id" >&2; exit 1; }
+    rm -f "$APPS/devuan-webapp-$id.desktop"
+    rm -f "$DATA/xdg-desktop-portal/applications/org.gnome.Epiphany.WebApp_$id.desktop"
+    rm -rf "${PROFILES:?}/org.gnome.Epiphany.WebApp_$id"
+    echo "app web '$id' removido"
+    ;;
+*)
+    usage 0
+    ;;
+esac

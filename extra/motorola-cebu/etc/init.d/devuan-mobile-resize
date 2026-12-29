@@ -1,0 +1,39 @@
+#!/bin/sh
+### BEGIN INIT INFO
+# Provides:          devuan-mobile-resize
+# Required-Start:
+# Required-Stop:
+# Default-Start:     S
+# Default-Stop:
+# Short-Description: Expande o rootfs ext4 para ocupar toda a particao userdata
+### END INIT INFO
+# O rootfs e gravado como imagem de 4 GiB na particao userdata (116 GB no
+# cebu). Sem isto o sistema fica preso aos 4 GiB depois de uma instalacao
+# limpa ate alguem rodar resize2fs a mao. O ext4 pode crescer montado.
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+LOG=/var/log/devuan-mobile-resize.log
+
+dev="$(findmnt -n -o SOURCE / 2>/dev/null)" || exit 0
+[ -b "$dev" ] || exit 0
+fstype="$(findmnt -n -o FSTYPE / 2>/dev/null)"
+case "$fstype" in
+    ext2|ext3|ext4) ;;
+    *) exit 0 ;;
+esac
+command -v resize2fs >/dev/null 2>&1 || exit 0
+
+fsblocks="$(dumpe2fs -h "$dev" 2>/dev/null | sed -n 's/^Block count:[[:space:]]*//p')"
+bsize="$(dumpe2fs -h "$dev" 2>/dev/null | sed -n 's/^Block size:[[:space:]]*//p')"
+devsize="$(blockdev --getsize64 "$dev" 2>/dev/null)"
+[ -n "$fsblocks" ] && [ -n "$bsize" ] && [ -n "$devsize" ] || exit 0
+
+fssize=$((fsblocks * bsize))
+if [ "$devsize" -gt $((fssize + 1048576)) ]; then
+    echo "$(date -u): expandindo $(basename "$dev") de $fssize para $devsize bytes" >> "$LOG"
+    if resize2fs "$dev" >> "$LOG" 2>&1; then
+        echo "$(date -u): ok" >> "$LOG"
+    else
+        echo "$(date -u): resize2fs falhou" >> "$LOG"
+    fi
+fi
+exit 0

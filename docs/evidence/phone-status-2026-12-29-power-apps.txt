@@ -1,0 +1,106 @@
+# Status pós-kernel USB_VBUS/Type-C + thermal cooling + apps (29/12/2026)
+ 01:02:52 up 6 min,  0 users,  load average: 0.30, 0.37, 0.20
+7.4.0-rc6-next-20261207-g2a5ae81b88ac
+== suspensao (s2idle) e wakeup
+success: 1
+fail: 0
+failed_freeze: 0
+failed_prepare: 0
+failed_suspend: 0
+failed_suspend_late: 0
+failed_suspend_noirq: 0
+failed_resume_noirq: 0
+failed_resume_early: 0
+failed_resume: 0
+failures:
+1c40000.spmi:pmic@0:pon@800:pwrkey active=0 event=0
+1c40000.spmi:pmic@0:rtc@6000 active=1 event=1
+== type-c / carga
+port0
+port0-partner
+power_role=source [sink]
+data_role=host [device]
+deferred=[]
+pm8150b-charger: type=USB online=1 status=Charging
+qcom-qg: type=Battery online= status=Discharging
+tcpm-source-psy-1c40000.spmi:pmic@2:typec@1500: type=USB online=1 status=
+    state:               charging
+    energy:              27.5144 Wh
+    energy-rate:         0.256667 W
+    percentage:          100%
+    temperature:         39.6 degrees C
+qg current_now=-94604
+qg voltage_now=4433246
+qg status=Discharging
+qg capacity=100
+qg temp=396
+== thermal / throttling
+cooling_device0: cpufreq-cpu0 cur=0 max=7
+cooling_device1: cpufreq-cpu4 cur=0 max=8
+cooling_device2: devfreq-5900000.gpu cur=0 max=6
+cooling_device3: ath10k_thermal cur=0 max=100
+cpu45-thermal=45100 trip=90000/95000
+cpu67-thermal=45700 trip=90000/95000
+cpu0123-thermal=45400 trip=90000/95000
+gpu-thermal=44800 trip=85000/110000
+pmi632-thermal=37000 trip=95000/115000
+qcom-qg=39600 trip=/
+== autosuspend / tela
+ 1217 /bin/sh /usr/local/bin/devuan-mobile-bt-audio
+ 1228 /usr/local/bin/devuan-mobile-autosuspend
+autosuspend: 5 entrada(s); bateria=180s ac=900s once=0
+autosuspend: tela apagada (ocioso 60s)
+idle-delay=uint32 60
+location=true
+screensaver=b false
+== sensores
+    Waiting for iio-sensor-proxy to appear
++++ iio-sensor-proxy appeared
+=== Has accelerometer (orientation: undefined, tilt: face-up)
+=== Has ambient light sensor (value: 34.000000, unit: lux)
+=== Has proximity sensor (near: 0)
+=== No compass
+== Wi-Fi
+    inet 192.168.15.58/24 brd 192.168.15.255 scope global dynamic noprefixroute wlan0
+Power save: on
+Connected to e8:45:8b:b7:71:f7 (on wlan0)
+	SSID: Omenas
+	freq: 5745.0
+ Supported interface modes:  * IBSS  * managed  * AP  * monitor  * P2P-client  * P2P-GO  * P2P-device 
+hotspot:
+hotspot rc=0
+GENERAL.STATE:                          activated
+Connection successfully activated (D-Bus active path: /org/freedesktop/NetworkManager/ActiveConnection/4)
+restore rc=0
+== Bluetooth
+	BD Address: 0C:EC:8D:CA:CC:48  ACL MTU: 1024:8  SCO MTU: 60:8
+	UP RUNNING 
+	RX bytes:1062 acl:0 sco:0 events:90 errors:0
+Media1=1
+ 1217 /bin/sh /usr/local/bin/devuan-mobile-bt-audio
+ 1219 /usr/bin/wireplumber
+== GPS / GeoClue
+Aguardando posicao do GeoClue por 3s (Ctrl+C para sair)...
+lat=-27.645300 lon=-48.667800 precisao=25000.0 m (ipf fallback (from WiFi data))
+Precisao baixa (Wi-Fi/aproximada); va para ceu aberto e espere 30-120 s.
+gnss-bridged: the clock is not synchronised: no time for the engine
+gnss-bridged: engine on
+gnss-bridged: engine: searching
+gnss-bridged: reader 5 went; 0 left
+gnss-bridged: the engine stops in 10 s unless a reader comes
+phosh geoclue agent :1.19 MaxAccuracyLevel=u 8
+== apps
+youtube          YouTube              https://m.youtube.com/
+-rw-r--r-- 1 devuan devuan 352 Dec 29 00:41 /home/devuan/.local/share/applications/devuan-webapp-youtube.desktop
+-rw-r--r-- 1 devuan devuan   0 Dec 29 00:41 /home/devuan/.local/share/devuan-mobile-webapps/org.gnome.Epiphany.WebApp_youtube/.app
+-rw-r--r-- 1 devuan devuan 352 Dec 29 00:41 /home/devuan/.local/share/xdg-desktop-portal/applications/org.gnome.Epiphany.WebApp_youtube.desktop
+flathub	system
+        ID: org.gnome.Weather
+       Ref: app/org.gnome.Weather/aarch64/stable
+   Runtime: org.gnome.Platform/aarch64/51
+== audio / rootfs
+ 0 [Power          ]: sm4250 - Motorola Moto G9 Power
+                      Motorola Moto G9 Power
+1219
+/dev/mmcblk0p77 ext4 103.6G
+lrwxrwxrwx 1 root root 30 Dec 29 00:30 /etc/rcS.d/S01devuan-mobile-resize -> ../init.d/devuan-mobile-resize
