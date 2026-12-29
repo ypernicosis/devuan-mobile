@@ -31,6 +31,6 @@ enable-animations=false
 automatic-timezone=false
 
 [sm/puri/phosh]
-# Icones fixos do dock: telefone, mensagens, contatos e terminal (sem
-# Epiphany/PWAs, que foram removidos do rootfs).
-favorites=['org.gnome.Calls.desktop', 'sm.puri.Chatty.desktop', 'org.gnome.Contacts.desktop', 'com.raggesilver.BlackBox.desktop']
+# Icones fixos do dock: telefone, mensagens, contatos e terminal (foot, leve
+# e Wayland nativo; sem Epiphany/PWAs, que foram removidos do rootfs).
+favorites=['org.gnome.Calls.desktop', 'sm.puri.Chatty.desktop', 'org.gnome.Contacts.desktop', 'foot.desktop']

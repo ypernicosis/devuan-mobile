@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Terminal
+Comment=Terminal Wayland leve (foot)
+Exec=foot
+Icon=foot
+Terminal=false
+Categories=System;TerminalEmulator;
+StartupNotify=false
+Keywords=terminal;shell;console;command;prompt;commandline;cmd;foot;

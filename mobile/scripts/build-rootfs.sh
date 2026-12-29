@@ -93,6 +93,10 @@ cat "$BUILD/devuan-mobile-cebu-checks.txt"
 
 log "Aplicando overlay extra/motorola-cebu"
 cp -a "$OVERLAY/." "$ROOTFS/"
+# O pacote foot traz 3 entradas de desktop (foot, footclient, foot-server);
+# no grid/Phosh deixamos so o "Terminal" (overlay foot.desktop).
+rm -f "$ROOTFS/usr/share/applications/footclient.desktop" \
+      "$ROOTFS/usr/share/applications/foot-server.desktop"
 # O overlay pode vir de um checkout do usuario (ex.: uid 1000 no celular):
 # tudo que ele instala em /etc e /usr tem de pertencer ao root.
 chown -R root:root "$ROOTFS/etc" "$ROOTFS/usr"
@@ -128,6 +132,10 @@ id devuan >/dev/null 2>&1 || useradd -m -s /bin/bash \
     -G sudo,video,render,input,audio,netdev,plugdev,bluetooth,dialout,cdrom,floppy devuan
 echo 'root:toor' | chpasswd
 echo 'devuan:1234' | chpasswd
+# Config do terminal foot para o usuario criado (tela 720x1640, escala 2)
+install -d -m 755 -o devuan -g devuan /home/devuan/.config/foot
+install -m 644 -o devuan -g devuan /etc/skel/.config/foot/foot.ini \
+    /home/devuan/.config/foot/foot.ini
 # Localizacao desligada por padrao (interface leve/privacidade): o
 # 00-devuan-mobile do overlay grava enabled=false. Para usar Mapas/GPS:
 # enabled=true no dconf + descomentar gnss-bridged em devuan-mobile-msm.

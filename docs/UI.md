@@ -45,9 +45,12 @@ móvel nativa" pronta no Debian/Devuan sem systemd**. As alternativas reais são
 - **Base mantida para instalar depois**: `apt` + **Flatpak** com remoto **Flathub**
   (sistema), porém **sem nenhum app/runtime Flatpak instalado**; `xwayland` instalado
   mas desligado no `phoc.ini` (o usuário liga se precisar de app X11).
-- **Grid do Phosh** (6 ícones): Black Box, Mobile Settings, Calls, Contatos, Settings e
-  Chats. Dock (`sm.puri.phosh favorites`): Calls, Chats, Contatos e Black Box (sem o
-  Epiphany que ficou órfão).
+- **Grid do Phosh** (6 ícones): Terminal (Foot), Mobile Settings, Calls, Contatos, Settings e
+  Chats. Dock (`sm.puri.phosh favorites`): Calls, Chats, Contatos e Terminal (sem o
+  Epiphany que ficou órfão). Em 29/12 o **Black Box** (GTK4/VTE, ~134 MB de RSS, abertura
+  lenta) foi removido e trocado por **foot 1.21** (Wayland nativo, ~18 MB de RSS, abertura
+  imediata; `mobile.list` e `docs/APPS.md` atualizados; config em `~/.config/foot/foot.ini`
+  com fonte 9pt/dpi-aware para 720×1640).
 - **Leveza adicional**: `enable-animations=false` no dconf; `org.gnome.system.location
   enabled=false` e `gnss-bridged` não sobe no boot (GPS/GeoClue ficam instalados e
   desligados; `devuan-mobile-gps-test` removido); `greetd` desabilitado no init (subia
@@ -70,7 +73,7 @@ móvel nativa" pronta no Debian/Devuan sem systemd**. As alternativas reais são
 | `nautilus` | gerenciador de arquivos desktop | **Portfolio** (GTK4/libadwaita, feito para celular) |
 | `eog` (Eye of GNOME) | visualizador desktop | **Loupe** (GNOME 48, adaptativo) |
 | `epiphany-browser` | browser GNOME com UI desktop | Firefox ESR + `firefox-esr-mobile-config` em 28/12; **ambos removidos em 29/12** (sem navegador pré-instalado; instale depois se quiser) |
-| `gnome-console` (kgx) | terminal genérico | **Blackbox Terminal** (GTK4/libadwaita, barra adaptativa) |
+| `gnome-console` (kgx) | terminal genérico | Blackbox Terminal em 28/12; **substituído por Foot em 29/12** (Wayland, ~18 MB RSS) |
 | `lollypop` | player de música pesado (Python/GTK3) | **Amberol** (GTK4/libadwaita, Rust, leve e adaptativo) |
 | `network-manager-gnome` | nm-applet/nm-connection-editor desktop | quick settings de Wi-Fi/rede do próprio Phosh (já funcionando) |
 | metapacote `phosh-full` | puxava avahi-daemon, cups-pk-helper, lollypop, desktop-base, etc. | `phosh-core` + `phosh-phone` + `phosh-pim` + apps escolhidos a dedo |
@@ -80,7 +83,7 @@ móvel nativa" pronta no Debian/Devuan sem systemd**. As alternativas reais são
 Em 28/12 foram adicionados Firefox ESR + mobile-config, Amberol, Papers, Clapper,
 GNOME Calculator/Calendar/Clocks/Weather/Maps, Loupe, Portfolio, GNOME Text Editor,
 Blackbox Terminal, `phosh-antispam`, `callaudiod`, `wys`, `iio-sensor-proxy` e codecs
-GStreamer. **Em 29/12 ficaram apenas**: **Blackbox Terminal** (único terminal),
+GStreamer. **Em 29/12 ficaram apenas**: **Foot** (único terminal, após substituir o Blackbox Terminal),
 **Chatty** (SMS/MMS/Matrix/XMPP), **GNOME Calls**, **GNOME Contacts** (dependência de
 Calls/Phosh), `callaudiod`, `wys`, `mmsd-tng`, `iio-sensor-proxy`, codecs GStreamer
 (`libav`, `plugins-ugly`), `phosh-osk-stub` e os componentes do Phosh/Mobile Settings.

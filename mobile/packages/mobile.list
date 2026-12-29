@@ -5,7 +5,7 @@
 # (Google/WhatsApp/etc.) ou IA vem pre-instalado. O usuario instala o que
 # quiser depois com `sudo apt install` ou Flatpak/Flathub (docs/APPS.md).
 # Mantidos: shell Phosh, telefone/SMS/contatos (Calls, Chatty, Contacts e
-# dependencias mmsd-tng/callaudiod), configuracoes, UM terminal (Black Box),
+# dependencias mmsd-tng/callaudiod), configuracoes, UM terminal (Foot),
 # rede/audio/sensores e ferramentas de manutencao. GPS/GeoClue ficam
 # instalados mas desligados por padrao (docs/UI.md e docs/APPS.md).
 
@@ -23,8 +23,8 @@ mmsd-tng
 callaudiod
 wys
 
-# --- Terminal unico ---
-blackbox-terminal
+# --- Terminal unico (Wayland nativo, leve e rapido; ~18 MB de RSS) ---
+foot
 
 # --- Wayland / sessao / portais ---
 seatd

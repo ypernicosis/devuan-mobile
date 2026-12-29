@@ -6,7 +6,7 @@ versão **mobile touch screen do Devuan**, sem systemd, voltada ao
 
 - Fork: <https://github.com/ypernicosis/devuan-mobile> (rede de forks de `devuan/arm-sdk`)
 - Base: **Devuan 6 Excalibur** (`arm64`, `sysvinit-core`, sem `systemd`)
-- Interface: **Phosh 0.46** (`phoc`, `phosh`, `phosh-osk-stub`) em modo enxuto + apps essenciais (Calls, Chats, Contatos, Configurações, Black Box); apps extras são instalados sob demanda (`docs/APPS.md`)
+- Interface: **Phosh 0.46** (`phoc`, `phosh`, `phosh-osk-stub`) em modo enxuto + apps essenciais (Calls, Chats, Contatos, Configurações, Terminal (Foot)); apps extras são instalados sob demanda (`docs/APPS.md`)
 - Overlay do aparelho: `extra/motorola-cebu/` (sessão, init.d, phoc.ini 720×1640, polkit, fontes, motd)
 - Board arm-sdk: `boards/motorola-cebu.sh` (validado em boot real no aparelho — ver `docs/STATUS.md`)
 - Toolchain nova e reproduzível: `mobile/` (Docker `linux/arm64` + `debootstrap` + overlay + empacotamento)
@@ -27,7 +27,7 @@ versão **mobile touch screen do Devuan**, sem systemd, voltada ao
 > fuso São Paulo)**. O crash intermitente do modem/Wi‑Fi foi corrigido no init
 > (`docs/MODEM.md`). **O rootfs é enxuto**: sem Firefox/Epiphany, PWAs (Google/WhatsApp),
 > apps de mídia/PIM, IA/llama.cpp ou apps Flatpak pré-instalados; ficam apenas os apps
-> essenciais (Calls, Chats, Contatos, Configurações, Black Box, Mobile Settings) + `apt`
+> essenciais (Calls, Chats, Contatos, Configurações, Terminal (Foot), Mobile Settings) + `apt`
 > + Flatpak/Flathub sem apps, para você instalar o que quiser depois (`docs/APPS.md`).
 > GPS/GeoClue ficam instalados mas desligados por padrão. Ainda pendentes:
 > telefonia/dados móveis, câmera e impressão digital ([docs/STATUS.md](docs/STATUS.md)).

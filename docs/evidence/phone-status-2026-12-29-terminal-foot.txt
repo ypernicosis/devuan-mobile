@@ -1,0 +1,52 @@
+# Terminal funcional e leve: foot no lugar do Black Box — 29/12/2026
+# Boot limpo com auto-suspensão ativa. O relógio do aparelho ainda estava sem NTP no momento
+# da coleta (RTC defasado; o NTP sincroniza ~25 s após o boot), por isso a hora do log
+# aparece adiantada/atrasada; uptime e conteúdo são do boot final.
+== data / sistema
+ter 29 dez 2026 18:10:32 UTC
+ 15:10:32 up 0 min,  0 users,  load average: 1,27, 0,28, 0,09
+Linux devuan-cebu 7.4.0-rc6-next-20261207-gfe271e886634-dirty #6 SMP PREEMPT_DYNAMIC Tue Dec 29 18:14:04 UTC 2026 aarch64 GNU/Linu
+               total       usada       livre    compart.  buff/cache  disponível
+Mem.:           3587         712        2570         114         553        2875
+Swap:              0           0           0
+swaps=0 df=/dev/mmcblk0p77  104G  7,5G   97G   8% /
+fw=22a984444182df5eedd4f9925fd049d06ca7f184866beaaf7d3e7fbf75934eda QC_IMAGE_VERSION_STRING=WLAN.HL.3.2.4-00782-QCAHLSWMTPLZ-1.451186.3.512000.2
+[    0.462928] pm8941-pwrkey 1c40000.spmi:pmic@0:pon@800:pwrkey: long-press reset enabled: s1=10256 ms s2=2000 ms type=7
+[    1.106400] panel-focaltech-ft8006s 5e94000.dsi.0: prepare (supplies_on=0)
+fatal=0 crash=0 mpss=7.405041
+
+== terminal
+foot pkg: install ok installed 1.21.0-2
+blackbox pkg: ausente
+desktops foot: foot.desktop
+Name=Terminal
+Exec=foot
+Icon=foot
+foot.ini: # Devuan Mobile - configuracao do terminal foot para a tela 720x1640 (escala 2)|# 9pt com dpi-aware fica legivel no painel de 280 dpi (~30 colunas).|font=monospace:size=9|pad=8x8|dpi-aware=yes|[scrollback]|lines=10000|
+== grid visivel
+  foot.desktop | Terminal
+  mobi.phosh.MobileSettings.desktop | Mobile Settings
+  org.gnome.Calls.desktop | Calls
+  org.gnome.Contacts.desktop | Contacts
+  org.gnome.Settings.desktop | Settings
+  sm.puri.Chatty.desktop | Chats
+dock=['org.gnome.Calls.desktop', 'sm.puri.Chatty.desktop', 'org.gnome.Contacts.desktop', 'foot.desktop']
+phosh env: LANG=pt_BR.UTF-8 NO_AT_BRIDGE=1
+autosuspend: chmod=755 proc=1152 /usr/local/bin/devuan-mobile-autosuspend log=autosuspend: 5 entrada(s); bateria=180s ac=900s once=0
+foot start: 815 ms (ate processo vivo; poll 0,8s) proc=16,1 MB
+== proibidos / flatpak
+proibidos=0 flatpak_apps=0 remotes=flathub	system
+== top RSS
+  230,3 MB phosh
+  130,1 MB phoc
+   76,5 MB phosh-osk-stub
+   57,5 MB gnome-calls
+   55,2 MB gnome-contacts
+   43,9 MB evolution-sourc
+   43,8 MB xdg-desktop-por
+   29,3 MB evolution-addre
+   22,3 MB xdg-desktop-por
+   21,8 MB gsd-media-keys
+   20,1 MB gsd-power
+   19,5 MB wireplumber
+   18,6 MB xdg-desktop-por

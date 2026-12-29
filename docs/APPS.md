@@ -11,7 +11,7 @@ o que precisar quando precisar — do jeito que preferir.
   Settings) — interface em português, fuso de São Paulo, relógio 24 h.
 - **Telefone/SMS/contatos**: Calls, Chats (Chatty), Contatos, Anti-Spam não
   (removido), mais as dependências `mmsd-tng`, `callaudiod`, ModemManager.
-- **Terminal**: Black Box (único terminal; o `gnome-console`/kgx foi removido).
+- **Terminal**: **Foot** (Wayland nativo, leve e rápido; ~18 MB de RSS; substituiu o Black Box, que era lento/pesado e foi removido — `gnome-console`/kgx também foi removido). O teclado virtual do Phosh abre deslizando de baixo para cima na tela (terminais não abrem o teclado sozinhos ao toque).
 - **Base para instalar apps**: `apt` (Devuan Excalibur) e **Flatpak** com o
   repositório **Flathub** já configurado, porém **sem nenhum app ou runtime
   Flatpak instalado**.
@@ -21,9 +21,9 @@ o que precisar quando precisar — do jeito que preferir.
   **desligados por padrão** (localização `false` no dconf e bloco comentado em
   `/etc/init.d/devuan-mobile-msm`). Veja a seção 6 para religar.
 
-Apps visíveis no grid após a limpeza: **Black Box, Mobile Settings, Calls,
+Apps visíveis no grid após a limpeza: **Terminal (Foot), Mobile Settings, Calls,
 Contatos, Settings e Chats** (o Phosh pode mostrar o dock com Calls, Chats,
-Contatos e Black Box).
+Contatos e Terminal).
 
 ## 2. Apps nativos via APT (método recomendado)
 
