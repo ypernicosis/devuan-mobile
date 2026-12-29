@@ -1,0 +1,33 @@
+# Pós-correção do painel (patches 0023/0024) e reset long-press PON (0025/0026) — 29/12/2026
+ 18:46:24 up 2 min,  0 users,  load average: 0.29, 0.30, 0.13
+7.4.0-rc6-next-20261207-gfe271e886634-dirty
+== PON long-press reset (pm8941-pwrkey)
+[    0.462688] pm8941-pwrkey 1c40000.spmi:pmic@0:pon@800:pwrkey: long-press reset enabled: s1=10256 ms s2=2000 ms type=7
+[    0.463612] input: pm8941_pwrkey as /devices/platform/soc@0/1c40000.spmi/spmi-0/0-00/1c40000.spmi:pmic@0:pon@800/1c40000.spmi:pmic@0:pon@800:pwrkey/input/input1
+[    0.468327] input: pm8941_resin as /devices/platform/soc@0/1c40000.spmi/spmi-0/0-00/1c40000.spmi:pmic@0:pon@800/1c40000.spmi:pmic@0:pon@800:resin/input/input2
+== painel FT8006S (prepare/unprepare)
+[    1.090427] panel-focaltech-ft8006s 5e94000.dsi.0: prepare (supplies_on=0)
+[   69.947245] panel-focaltech-ft8006s 5e94000.dsi.0: unprepare
+== sessão automática pós-boot
+ 1167 dbus-run-session -- /usr/local/bin/devuan-mobile-session
+ 1182 /bin/sh /usr/local/bin/devuan-mobile-session
+ 1187 /usr/bin/phoc -S -C /etc/phosh/phoc.ini
+ 1258 /bin/sh /usr/local/bin/devuan-mobile-session
+ 1268 /usr/local/bin/devuan-mobile-autosuspend
+ 1269 /usr/libexec/phosh
+ 1618 /usr/libexec/xdg-desktop-portal-phosh
+== autosuspend
+autosuspend: 6 entrada(s); bateria=180s ac=900s once=0
+autosuspend: tela apagada (ocioso 60s)
+success: 0
+fail: 0
+dpms=Off bl_power=4
+== rede/sensores/bt
+    inet 192.168.15.66/24 brd 192.168.15.255 scope global dynamic noprefixroute wlan0
+	BD Address: 0C:EC:8D:CA:CC:48  ACL MTU: 1024:8  SCO MTU: 60:8
+	UP RUNNING 
+=== Has accelerometer (orientation: undefined, tilt: undefined)
+=== Has ambient light sensor (value: 0.000000, unit: lux)
+=== Has proximity sensor (near: 0)
+=== No compass
+    Tilt changed: face-up

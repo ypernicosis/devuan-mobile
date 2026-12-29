@@ -1,0 +1,144 @@
+From b8de7c2df9cc2f6765db60b4b7636ea4d45848a7 Mon Sep 17 00:00:00 2001
+From: Devuan Mobile Builder <builder@devuan-mobile.invalid>
+Date: Tue, 29 Dec 2026 18:16:35 +0000
+Subject: [PATCH 25/26] input: pm8941-pwrkey: configure PON long-press hard
+ reset from DT
+
+O kernel mainline nao configura os timers S1/S2 do PON do PMIC, entao
+segurar o botao Power por 10-30 s nao reseta o PMIC (o aparelho fica
+irrecuperavel se travar no shutdown/reboot). Le qcom,support-reset,
+qcom,s1-timer, qcom,s2-timer e qcom,s2-type do no do pwrkey e programa
+os registradores PON_KPDPWR_{S1_TIMER,S2_TIMER,S2_CNTL,S2_CNTL2}
+(desabilita S2, ajusta timers/tipo, reabilita), no mesmo esquema do
+qpnp-power-on downstream. Com s1=10256 ms + s2=2000 ms + tipo 7 (hard
+reset), segurar Power ~12 s reseta o hardware mesmo com o kernel travado.
+---
+ drivers/input/misc/pm8941-pwrkey.c | 98 ++++++++++++++++++++++++++++++
+ 1 file changed, 98 insertions(+)
+
+diff --git a/drivers/input/misc/pm8941-pwrkey.c b/drivers/input/misc/pm8941-pwrkey.c
+index 034db0ccc..5f73c0200 100644
+--- a/drivers/input/misc/pm8941-pwrkey.c
++++ b/drivers/input/misc/pm8941-pwrkey.c
+@@ -54,6 +54,17 @@
+ #define  PON_DBC_SHIFT_GEN1		6
+ #define  PON_DBC_SHIFT_GEN2		14
+ 
++/* S1/S2 timers e reset de long press do KPDPWR (PON) */
++#define PON_KPDPWR_S1_TIMER		0x40
++#define PON_KPDPWR_S2_TIMER		0x41
++#define PON_KPDPWR_S2_CNTL		0x42
++#define PON_KPDPWR_S2_CNTL2		0x43
++#define PON_RESIN_S1_TIMER		0x44
++#define PON_S1_TIMER_MASK		0x0f
++#define PON_S2_TIMER_MASK		0x07
++#define PON_S2_CNTL_TYPE_MASK		0x0f
++#define PON_S2_CNTL_EN			BIT(7)
++
+ struct pm8941_data {
+ 	unsigned int	pull_up_bit;
+ 	unsigned int	status_bit;
+@@ -146,6 +157,88 @@ static int pm8941_reboot_notify(struct notifier_block *nb,
+ 	return NOTIFY_DONE;
+ }
+ 
++
++static int pm8941_pwrkey_config_long_press_reset(struct pm8941_pwrkey *pwrkey)
++{
++	static const u32 s1_delay[] = {
++		0, 32, 56, 80, 138, 184, 272, 408, 608, 904, 1352, 2048,
++		3072, 4480, 6720, 10256
++	};
++	struct device_node *np = pwrkey->dev->of_node;
++	unsigned int base, s2_cntl2;
++	u32 s1_timer = 10256, s2_timer = 2000, s2_type = 7;
++	u8 idx, s2_code;
++	int ret;
++
++	if (!of_property_read_bool(np, "qcom,support-reset"))
++		return 0;
++
++	of_property_read_u32(np, "qcom,s1-timer", &s1_timer);
++	of_property_read_u32(np, "qcom,s2-timer", &s2_timer);
++	of_property_read_u32(np, "qcom,s2-type", &s2_type);
++	if (s1_timer > 10256)
++		s1_timer = 10256;
++	if (s2_timer > 2000)
++		s2_timer = 2000;
++	if (s2_type > 7)
++		s2_type = 7;
++
++	for (idx = 0; idx < ARRAY_SIZE(s1_delay) - 1; idx++)
++		if (s1_timer <= s1_delay[idx])
++			break;
++	if (s2_timer) {
++		s2_code = ilog2(s2_timer / 10 + 1);
++		if (s2_code > PON_S2_TIMER_MASK)
++			s2_code = PON_S2_TIMER_MASK;
++	} else {
++		s2_code = 0;
++	}
++
++	if (pwrkey->data->status_bit == PON_RESIN_N_SET)
++		base = PON_RESIN_S1_TIMER;
++	else
++		base = PON_KPDPWR_S1_TIMER;
++
++	/* Revisao 0 tem o bit de enable no mesmo registro do tipo. */
++	s2_cntl2 = base + (pwrkey->revision == 0 ? 2 : 3);
++
++	ret = regmap_update_bits(pwrkey->regmap,
++				 pwrkey->baseaddr + s2_cntl2,
++				 PON_S2_CNTL_EN, 0);
++	if (ret)
++		goto err;
++	usleep_range(100, 120);
++
++	ret = regmap_update_bits(pwrkey->regmap, pwrkey->baseaddr + base,
++				 PON_S1_TIMER_MASK, idx);
++	if (ret)
++		goto err;
++	ret = regmap_update_bits(pwrkey->regmap,
++				 pwrkey->baseaddr + base + 1,
++				 PON_S2_TIMER_MASK, s2_code);
++	if (ret)
++		goto err;
++	ret = regmap_update_bits(pwrkey->regmap,
++				 pwrkey->baseaddr + base + 2,
++				 PON_S2_CNTL_TYPE_MASK, s2_type);
++	if (ret)
++		goto err;
++	ret = regmap_update_bits(pwrkey->regmap,
++				 pwrkey->baseaddr + s2_cntl2,
++				 PON_S2_CNTL_EN, PON_S2_CNTL_EN);
++	if (ret)
++		goto err;
++
++	dev_info(pwrkey->dev,
++		 "long-press reset enabled: s1=%u ms s2=%u ms type=%u\n",
++		 s1_timer, s2_timer, s2_type);
++	return 0;
++err:
++	dev_err(pwrkey->dev, "failed to configure long-press reset: %d\n",
++		ret);
++	return ret;
++}
++
+ static irqreturn_t pm8941_pwrkey_irq(int irq, void *_data)
+ {
+ 	struct pm8941_pwrkey *pwrkey = _data;
+@@ -322,6 +415,11 @@ static int pm8941_pwrkey_probe(struct platform_device *pdev)
+ 		return error;
+ 	}
+ 
++	error = pm8941_pwrkey_config_long_press_reset(pwrkey);
++	if (error)
++		dev_warn(&pdev->dev,
++			 "long-press reset not configured, continuing\n");
++
+ 	error = of_property_read_u32(pdev->dev.of_node, "linux,code",
+ 				     &pwrkey->code);
+ 	if (error) {
+-- 
+2.47.3
+

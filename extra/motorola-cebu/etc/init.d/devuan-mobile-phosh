@@ -44,7 +44,15 @@ do_start() {
     touch "$LOGDIR/session.log"
     chown "$USER:$USER" "$LOGDIR/session.log"
 
-    # Em aparelhos com kernel mainline o DRM é /dev/dri/card0; seatd/udev cuidam do resto.
+    # Espera o DRM do msm (conector DSI-1) existir antes de subir a sessão:
+    # em alguns boots o S02 disparava antes de /dev/dri e o phoc saía na hora.
+    i=0
+    while ! ls /sys/class/drm/card*-DSI-1 >/dev/null 2>&1 && [ "$i" -lt 100 ]; do
+        sleep 0.2
+        i=$((i + 1))
+    done
+    sleep 1
+
     start-stop-daemon --start --background --make-pidfile --pidfile "$PIDFILE" \
         --chuid "$USER" --chdir "/home/$USER" \
         --output "$LOGDIR/session.log" \

@@ -1,0 +1,38 @@
+From cf91e8524bbaa48dc12fe36720aa66c52d29c26f Mon Sep 17 00:00:00 2001
+From: Devuan Mobile Builder <builder@devuan-mobile.invalid>
+Date: Tue, 29 Dec 2026 18:16:36 +0000
+Subject: [PATCH 26/26] arm64: dts: qcom: sm6115-motorola: enable Power
+ long-press hard reset
+
+Adiciona qcom,support-reset, qcom,s1-timer=<10256>, qcom,s2-timer=<2000>
+e qcom,s2-type=<7> (hard reset) em &pon_pwrkey: long press do Power
+(~12 s) passa a resetar o aparelho no PMIC, permitindo recuperar hangs
+de shutdown/reboot sem abrir a bateria.
+---
+ arch/arm64/boot/dts/qcom/sm6115-motorola-common.dtsi | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm6115-motorola-common.dtsi b/arch/arm64/boot/dts/qcom/sm6115-motorola-common.dtsi
+index d3ddad538..307088712 100644
+--- a/arch/arm64/boot/dts/qcom/sm6115-motorola-common.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm6115-motorola-common.dtsi
+@@ -217,6 +217,16 @@ &pmi632_vib {
+ 
+ &pon_pwrkey {
+ 	status = "okay";
++
++	/*
++	 * Reset de hardware por long press do Power (~12 s): timers S1/S2 do
++	 * PON do PMIC, tipo 7 = hard reset. Fica gravado no PMIC e funciona
++	 * mesmo com o kernel travado (recupera de hangs no shutdown).
++	 */
++	qcom,support-reset;
++	qcom,s1-timer = <10256>;
++	qcom,s2-timer = <2000>;
++	qcom,s2-type = <7>;
+ };
+ 
+ &pon_resin {
+-- 
+2.47.3
+

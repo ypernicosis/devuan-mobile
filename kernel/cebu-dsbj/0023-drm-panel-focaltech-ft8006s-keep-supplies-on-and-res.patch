@@ -1,0 +1,120 @@
+From 5362780863f6626b479ee7de58fb4e1cf6966b72 Mon Sep 17 00:00:00 2001
+From: Devuan Mobile Builder <builder@devuan-mobile.invalid>
+Date: Tue, 29 Dec 2026 18:02:59 +0000
+Subject: [PATCH 23/24] drm/panel: focaltech-ft8006s: keep supplies on and
+ reset on re-init
+
+Ao apagar/acender a tela (DPMS off/on via Phosh ScreenSaver.SetActive) o
+painel fisico ficava preto mesmo com reguladores/backlight 'ligados' no
+sysfs. O FT8006S nao volta a aceitar a sequencia de init quando o LCDB
+NCP (avee) e desligado/religado sem reset de hardware: o vendor mantem as
+fontes e o platform-reset-gpio (GPIO 82, sempre alto) ligados.
+
+- mantem vddi/avdd/avee ligados entre unprepare/prepare;
+- aumenta para 50 ms a espera antes do init e corrige os atrasos do off
+  (0x17 sem atraso, 0x18 seguido de 150 ms, como no DTSI do vendor);
+- pulsa o reset (GPIO 82) no prepare (GPIO ativo em nivel alto, 10 ms low
+  + 50 ms high), via reset-gpios no DTS;
+- logs dev_info temporarios de prepare/unprepare para diagnostico.
+---
+ .../gpu/drm/panel/panel-focaltech-ft8006s.c   | 41 +++++++++++--------
+ 1 file changed, 25 insertions(+), 16 deletions(-)
+
+diff --git a/drivers/gpu/drm/panel/panel-focaltech-ft8006s.c b/drivers/gpu/drm/panel/panel-focaltech-ft8006s.c
+index d99884c95..cd02b7eb6 100644
+--- a/drivers/gpu/drm/panel/panel-focaltech-ft8006s.c
++++ b/drivers/gpu/drm/panel/panel-focaltech-ft8006s.c
+@@ -40,6 +40,7 @@ struct ft8006s {
+ 	const struct panel_desc *desc;
+ 	struct regulator_bulk_data *supplies;
+ 	struct gpio_desc *reset_gpio;
++	bool supplies_on;
+ };
+ 
+ static const struct regulator_bulk_data ft8006s_supplies[] = {
+@@ -59,9 +60,9 @@ static void ft8006s_reset(struct ft8006s *ctx)
+ 		return;
+ 
+ 	gpiod_set_value_cansleep(ctx->reset_gpio, 0);
+-	usleep_range(10000, 20000);
++	usleep_range(10000, 12000);
+ 	gpiod_set_value_cansleep(ctx->reset_gpio, 1);
+-	usleep_range(10000, 20000);
++	usleep_range(50000, 55000);
+ }
+ 
+ /*
+@@ -328,8 +329,9 @@ static int ft8006s_off(struct ft8006s *ctx)
+ 	mipi_dsi_dcs_enter_sleep_mode_multi(&dsi_ctx);
+ 	mipi_dsi_msleep(&dsi_ctx, 120);
+ 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x17, 0x5a);
+-	mipi_dsi_msleep(&dsi_ctx, 150);
+ 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x18, 0x5a);
++	/* No vendor DTSI o atraso de 150 ms (0x96) vem depois do 0x18. */
++	mipi_dsi_msleep(&dsi_ctx, 150);
+ 
+ 	return dsi_ctx.accum_err;
+ }
+@@ -339,14 +341,20 @@ static int ft8006s_prepare(struct drm_panel *panel)
+ 	struct ft8006s *ctx = to_ft8006s(panel);
+ 	int ret;
+ 
+-	ret = regulator_bulk_enable(ARRAY_SIZE(ft8006s_supplies), ctx->supplies);
+-	if (ret < 0) {
+-		dev_err(ctx->panel.dev, "failed to enable regulators: %d\n", ret);
+-		return ret;
++	dev_info(ctx->panel.dev, "prepare (supplies_on=%d)\n", ctx->supplies_on);
++	if (!ctx->supplies_on) {
++		ret = regulator_bulk_enable(ARRAY_SIZE(ft8006s_supplies),
++					    ctx->supplies);
++		if (ret < 0) {
++			dev_err(ctx->panel.dev,
++				"failed to enable regulators: %d\n", ret);
++			return ret;
++		}
++		ctx->supplies_on = true;
++		/* Vendor reset-sequence <1 35>, <1 5>: ~40 ms antes do init. */
++		msleep(50);
+ 	}
+ 
+-	msleep(20);
+-
+ 	ft8006s_reset(ctx);
+ 
+ 	ret = ft8006s_on(ctx);
+@@ -360,8 +368,6 @@ static int ft8006s_prepare(struct drm_panel *panel)
+ err:
+ 	if (ctx->reset_gpio)
+ 		gpiod_set_value_cansleep(ctx->reset_gpio, 1);
+-
+-	regulator_bulk_disable(ARRAY_SIZE(ft8006s_supplies), ctx->supplies);
+ 	return ret;
+ }
+ 
+@@ -370,15 +376,18 @@ static int ft8006s_unprepare(struct drm_panel *panel)
+ 	struct ft8006s *ctx = to_ft8006s(panel);
+ 	int ret;
+ 
++	dev_info(ctx->panel.dev, "unprepare\n");
+ 	ret = ft8006s_off(ctx);
+ 	if (ret < 0)
+ 		dev_err(ctx->panel.dev, "failed to disable panel: %d\n", ret);
+ 
+-	if (ctx->reset_gpio)
+-		gpiod_set_value_cansleep(ctx->reset_gpio, 1);
+-
+-	regulator_bulk_disable(ARRAY_SIZE(ft8006s_supplies), ctx->supplies);
+-
++	/*
++	 * Mantem vddi/avdd/avee ligados durante o blank (DPMS off): o painel
++	 * FT8006S do cebu nao volta a aceitar a sequencia de init depois que o
++	 * LCDB NCP (avee) e desligado/religado sem reset de hardware (o vendor
++	 * tambem mantem platform-reset-gpio-always-on e as fontes ligadas).
++	 * O backlight e desligado pelo drm_panel_disable antes daqui.
++	 */
+ 	return 0;
+ }
+ 
+-- 
+2.47.3
+

@@ -39,18 +39,35 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-# Remove socket antigo de uma sessão anterior; sem isso o loop abaixo vê o
-# wayland-0 órfão e inicia o phosh antes do phoc novo subir ("cannot open display").
-rm -f "$XDG_RUNTIME_DIR/wayland-0" "$XDG_RUNTIME_DIR/wayland-0.lock"
-
-/usr/bin/phoc -S -C "$PHOC_INI" > "$XDG_RUNTIME_DIR/phoc.log" 2>&1 &
-PHOC_PID=$!
-PIDS="$PIDS $PHOC_PID"
-
+# Espera o DRM do msm (conector DSI-1) aparecer: no boot o S02 pode rodar
+# antes de /dev/dri e o phoc sair na hora ("phoc não subiu", tela preta).
 i=0
-while [ ! -S "$XDG_RUNTIME_DIR/wayland-0" ] && [ "$i" -lt 50 ]; do
+while ! ls /sys/class/drm/card*-DSI-1 >/dev/null 2>&1 && [ "$i" -lt 100 ]; do
     sleep 0.2
     i=$((i + 1))
+done
+
+# Remove socket antigo de uma sessão anterior; sem isso o loop abaixo vê o
+# wayland-0 órfão e inicia o phosh antes do phoc novo subir ("cannot open display").
+PHOC_PID=""
+for attempt in 1 2 3 4 5; do
+    rm -f "$XDG_RUNTIME_DIR/wayland-0" "$XDG_RUNTIME_DIR/wayland-0.lock"
+    /usr/bin/phoc -S -C "$PHOC_INI" >> "$XDG_RUNTIME_DIR/phoc.log" 2>&1 &
+    PHOC_PID=$!
+    PIDS="$PIDS $PHOC_PID"
+
+    i=0
+    while [ ! -S "$XDG_RUNTIME_DIR/wayland-0" ] && [ "$i" -lt 50 ]; do
+        sleep 0.2
+        i=$((i + 1))
+    done
+    if [ -S "$XDG_RUNTIME_DIR/wayland-0" ]; then
+        break
+    fi
+    log "phoc não subiu na tentativa $attempt; repetindo"
+    kill "$PHOC_PID" 2>/dev/null || true
+    wait "$PHOC_PID" 2>/dev/null || true
+    sleep 2
 done
 if [ ! -S "$XDG_RUNTIME_DIR/wayland-0" ]; then
     log "phoc não subiu; veja $XDG_RUNTIME_DIR/phoc.log"
