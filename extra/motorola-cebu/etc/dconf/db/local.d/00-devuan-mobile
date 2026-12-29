@@ -4,10 +4,11 @@
 idle-delay=uint32 60
 
 [org/gnome/system/location]
-# Ligar servico de localizacao: o Phosh e o agente GeoClue do aparelho
-# (com isso o MaxAccuracyLevel do agente deixa de ser 0 e o GeoClue aceita
-# pedidos de apps liberados em /etc/geoclue/conf.d/60-devuan-mobile-apps.conf).
-enabled=true
+# Localizacao desligada por padrao (interface mais leve/privacidade; o
+# gnss-bridged nao sobe no boot). Fuso e relogio nao dependem disto.
+# Para usar Mapas/GPS: enabled=true + descomentar o bloco em
+# /etc/init.d/devuan-mobile-msm (ver docs/APPS.md e docs/UI.md).
+enabled=false
 
 [org/gnome/desktop/input-sources]
 # Teclado ABNT2 pt-BR: no XKB o layout 'br' padrao ja e ABNT2. O
@@ -21,8 +22,15 @@ xkb-options=@as []
 clock-format='24h'
 clock-show-date=true
 clock-show-weekday=true
+# Interface mais leve: sem animacoes (apps GTK e Phosh).
+enable-animations=false
 
 [org/gnome/desktop/datetime]
 # Fuso fixo America/Sao_Paulo (/etc/localtime): nao deixar o GNOME tentar
 # mudar o fuso sozinho pela localizacao (o gsd-datetime nem roda na sessao).
 automatic-timezone=false
+
+[sm/puri/phosh]
+# Icones fixos do dock: telefone, mensagens, contatos e terminal (sem
+# Epiphany/PWAs, que foram removidos do rootfs).
+favorites=['org.gnome.Calls.desktop', 'sm.puri.Chatty.desktop', 'org.gnome.Contacts.desktop', 'com.raggesilver.BlackBox.desktop']

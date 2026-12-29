@@ -86,7 +86,7 @@ log "Pacotes instalados: $(wc -l < "$PKGLIST")"
     fi
     echo "--- versões-chave ---"
     chroot "$ROOTFS" dpkg-query -W -f='${Package} ${Version}\n' \
-        base-files phosh phoc phrog phosh-osk-stub squeekboard eudev seatd elogind \
+        base-files phosh phoc phrog phosh-osk-stub eudev seatd elogind \
         network-manager firmware-qcom-soc 2>/dev/null || true
 } > "$BUILD/devuan-mobile-cebu-checks.txt"
 cat "$BUILD/devuan-mobile-cebu-checks.txt"
@@ -110,11 +110,6 @@ chmod 755 "$ROOTFS/usr/local/bin/devuan-mobile-session" \
           "$ROOTFS/usr/local/bin/qrtr-lookup" \
           "$ROOTFS/usr/local/bin/devuan-mobile-bt-audio" \
           "$ROOTFS/usr/local/bin/devuan-mobile-autosuspend" \
-          "$ROOTFS/usr/local/bin/devuan-mobile-gps-test" \
-          "$ROOTFS/usr/local/bin/devuan-mobile-webapp" \
-          "$ROOTFS/usr/local/bin/devuan-mobile-apps-setup" \
-          "$ROOTFS/usr/local/bin/devuan-mobile-ai" \
-          "$ROOTFS/etc/init.d/zramswap" \
           "$ROOTFS/etc/init.d/devuan-mobile-phosh" \
           "$ROOTFS/etc/init.d/devuan-mobile-msm" \
           "$ROOTFS/etc/init.d/devuan-mobile-resize" \
@@ -133,14 +128,15 @@ id devuan >/dev/null 2>&1 || useradd -m -s /bin/bash \
     -G sudo,video,render,input,audio,netdev,plugdev,bluetooth,dialout,cdrom,floppy devuan
 echo 'root:toor' | chpasswd
 echo 'devuan:1234' | chpasswd
-# Localizacao ligada por padrao no dconf do usuario: o Phosh e o agente
-# GeoClue e le org.gnome.system.location/enabled (default false). Sem isso o
-# GeoClue responde "Geolocation disabled for UID 1000" mesmo com apps liberados.
-su -s /bin/sh devuan -c 'HOME=/home/devuan gsettings set org.gnome.system.location enabled true' >/dev/null 2>&1 || true
+# Localizacao desligada por padrao (interface leve/privacidade): o
+# 00-devuan-mobile do overlay grava enabled=false. Para usar Mapas/GPS:
+# enabled=true no dconf + descomentar gnss-bridged em devuan-mobile-msm.
 update-rc.d devuan-mobile-phosh defaults
 update-rc.d devuan-mobile-msm defaults
 update-rc.d devuan-mobile-resize defaults
-mkdir -p /var/lib/gnss-bridged
+# O greetd/agreety nao e usado (a sessao Phosh sobe pelo init proprio); sem
+# desabilitar, ele sobe um getty extra no VT7 (~11 MB de RAM).
+update-rc.d greetd disable >/dev/null 2>&1 || true
 # Locale pt-BR (interface do Phosh/apps em portugues; teclado ABNT2 e fuso
 # America/Sao_Paulo tambem vem do overlay/dconf).
 sed -i 's/^# *pt_BR.UTF-8 UTF-8/pt_BR.UTF-8 UTF-8/' /etc/locale.gen 2>/dev/null || true
@@ -149,18 +145,21 @@ update-locale LANG=pt_BR.UTF-8 2>/dev/null || true
 # Padroes do aparelho via dconf (idle-delay 60 s; tela apaga/tranca e o
 # autosuspend suspende depois). O perfil e local.d vem no overlay.
 dconf update
-# Apps web (PWAs) iniciais no grid do usuario devuan (YouTube, WhatsApp,
-# Instagram, Gmail, Maps); perfis ficam em ~/.local/share/devuan-mobile-webapps.
-su -s /bin/sh devuan -c \
-    'HOME=/home/devuan XDG_DATA_HOME=/home/devuan/.local/share /usr/local/bin/devuan-mobile-apps-setup' \
-    >/dev/null 2>&1 || true
-chown -R devuan:devuan /home/devuan/.local 2>/dev/null || true
-# Flatpak/Flathub: repositorio pronto para instalar apps adaptativos
-# (o grid do Phosh recebe os .desktop pelos exports do Flatpak).
+# Flatpak/Flathub: base instalada SEM apps (compatibilidade para o usuario
+# instalar depois o que quiser; nenhum app/runtime vem pre-instalado).
 if command -v flatpak >/dev/null 2>&1; then
     flatpak remote-add --if-not-exists flathub \
         https://flathub.org/repo/flathub.flatpakrepo >/dev/null 2>&1 || true
 fi
+# Interface leve: sem o portal de screencast wlr (processo de ~58 MB ocioso) e
+# sem ativar Contas Online/goa-daemon (~24 MB) por padrao. Sao opcionais:
+# para recuperar, renomeie os arquivos .disabled de volta.
+rm -f /usr/share/xdg-desktop-portal/portals/wlr.portal
+for svc in org.gnome.OnlineAccounts.service org.gtk.vfs.GoaVolumeMonitor.service; do
+    if [ -f "/usr/share/dbus-1/services/$svc" ]; then
+        mv "/usr/share/dbus-1/services/$svc" "/usr/share/dbus-1/services/$svc.disabled"
+    fi
+done
 # GeoClue: usar o NMEA do gnss-bridged (QMI LOC via QRTR) como fonte de posicao
 sed -i 's|^# nmea-socket=.*|nmea-socket=/run/gnss-bridged/nmea.sock|' /etc/geoclue/geoclue.conf
 sed -i '/^\[modem-gps\]/,/^\[/ s/^enable=true/enable=false/' /etc/geoclue/geoclue.conf 2>/dev/null || true

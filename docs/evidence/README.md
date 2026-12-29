@@ -40,3 +40,22 @@ instalado no aparelho; serve como registro do protótipo.
   kernel Android 4.19 não suporta dumb buffers/KMS e o SurfaceFlinger detinha o DRM master.
 - O toque era comprovado em evdev/libinput, mas não dirigia a sessão Phosh no chroot
   (faltava VT). Isso foi superado no boot mainline (evidência do conjunto 1).
+
+## 3. Evidências de 29/12/2026 (painel/PON, modem, apps/UI/IA e limpeza)
+
+| Arquivo | O que prova / observação |
+|---|---|
+| `phone-status-2026-12-29-cleanup.txt` | **Estado final pós-limpeza (29/12)**: grid do Phosh com 6 apps essenciais (Black Box, Mobile Settings, Calls, Contatos, Settings, Chats), dock sem Epiphany; sem Firefox/Epiphany/WebKit/PWAs/Google/WhatsApp/IA/llama.cpp/greetd/portal-wlr/GOA; memória (~680–700 MB usados, sem swap), sessão pt‑BR/ABNT2/fuso, Wi‑Fi e modem (0 crashes) funcionando; Flatpak/Flathub sem apps; configurações de leveza aplicadas |
+| `phone-status-2026-12-29-panel-pon.txt` | Correção do painel FT8006S (patches 0023/0024) e reset long-press PON (0025/0026): `long-press reset enabled`, prepare/unprepare, sessão automática, autosuspend, Wi‑Fi/BT/sensores |
+| `phone-status-2026-12-29-power-apps.txt` | Pós-kernel novo: Type-C/carga, `suspend_stats`, cooling/trips, autosuspend, sensores, Wi‑Fi, BT Media1, GeoClue/GPS, rootfs resize; a seção `== apps` (PWA/Flatpak) é **histórico obsoleto** (removidos em 29/12) |
+| `phone-status-2026-12-29-apps-ui-ai-modem.txt` | **Histórico**: seções de PWAs e IA local são de recursos removidos em 29/12 (não existem mais no aparelho/rootfs); as seções de interface pt‑BR/ABNT2/fuso, correção/validação do modem (10/10 boots finais + D1 5/5, rejeições do tqftpserv) e autosuspend continuam válidas. `phone-status-2026-12-29-ai-engines.txt` (comparação llm.asm/llama.blood) nunca foi commitado |
+
+**Recursos removidos em 29/12/2026 (histórico):** a pedido do usuário foram removidos
+do overlay/build e do aparelho os PWAs (YouTube, WhatsApp Web, Instagram, Gmail,
+Google Maps), `devuan-mobile-webapp`/`devuan-mobile-apps-setup`, IA local
+(`devuan-mobile-ai`, llama.cpp/TIE, modelos, `docs/AI.md`, `/swapfile`, zram),
+Firefox ESR + mobile-config, Epiphany/WebKitGTK, `gnome-console`, apps de
+mídia/PIM/utilitários não essenciais, `squeekboard`, `phosh-tour`, `phosh-antispam` e
+`htop`. O `Flatpak` base + remoto Flathub foram mantidos **sem apps** para instalar
+sob demanda; `docs/APPS.md` documenta como instalar apps e como religar GPS/X11.
+As seções antigas de PWAs/IA nas evidências acima ficam apenas como registro histórico.

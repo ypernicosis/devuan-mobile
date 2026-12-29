@@ -6,7 +6,7 @@ versão **mobile touch screen do Devuan**, sem systemd, voltada ao
 
 - Fork: <https://github.com/ypernicosis/devuan-mobile> (rede de forks de `devuan/arm-sdk`)
 - Base: **Devuan 6 Excalibur** (`arm64`, `sysvinit-core`, sem `systemd`)
-- Interface: **Phosh 0.46** (`phoc`, `phosh`, `phosh-osk-stub`, `squeekboard`, `phrog`) + apps GNOME adaptativos
+- Interface: **Phosh 0.46** (`phoc`, `phosh`, `phosh-osk-stub`) em modo enxuto + apps essenciais (Calls, Chats, Contatos, Configurações, Black Box); apps extras são instalados sob demanda (`docs/APPS.md`)
 - Overlay do aparelho: `extra/motorola-cebu/` (sessão, init.d, phoc.ini 720×1640, polkit, fontes, motd)
 - Board arm-sdk: `boards/motorola-cebu.sh` (validado em boot real no aparelho — ver `docs/STATUS.md`)
 - Toolchain nova e reproduzível: `mobile/` (Docker `linux/arm64` + `debootstrap` + overlay + empacotamento)
@@ -23,11 +23,14 @@ versão **mobile touch screen do Devuan**, sem systemd, voltada ao
 > O caminho de boot validado é o **boot.img v1** (`gzip(Image)+DTB` anexado, `dtbo`
 > apagado, vbmeta Linux mínima, slot `b` marcado *successful* no GPT) — detalhes em
 > [docs/ABL.md](docs/ABL.md). Também funcionam no aparelho: Wi‑Fi (5 GHz/hotspot), Bluetooth,
-> áudio, sensores, GPS (AP-side), Type‑C/carga, suspensão/painel, **interface em português
-> (pt‑BR, ABNT2, fuso São Paulo)**, **apps web/PWA** (YouTube, WhatsApp, Instagram, Gmail,
-> Maps) e **IA local** (llama.cpp + Qwen2.5‑1.5B). O crash intermitente do modem/Wi‑Fi foi
-> corrigido no init (`docs/MODEM.md`). Ainda pendentes: telefonia/dados móveis, câmera e
-> impressão digital ([docs/STATUS.md](docs/STATUS.md)).
+> áudio, sensores, Type‑C/carga, suspensão/painel e **interface em português (pt‑BR, ABNT2,
+> fuso São Paulo)**. O crash intermitente do modem/Wi‑Fi foi corrigido no init
+> (`docs/MODEM.md`). **O rootfs é enxuto**: sem Firefox/Epiphany, PWAs (Google/WhatsApp),
+> apps de mídia/PIM, IA/llama.cpp ou apps Flatpak pré-instalados; ficam apenas os apps
+> essenciais (Calls, Chats, Contatos, Configurações, Black Box, Mobile Settings) + `apt`
+> + Flatpak/Flathub sem apps, para você instalar o que quiser depois (`docs/APPS.md`).
+> GPS/GeoClue ficam instalados mas desligados por padrão. Ainda pendentes:
+> telefonia/dados móveis, câmera e impressão digital ([docs/STATUS.md](docs/STATUS.md)).
 
 ## O que já funciona (verificado no aparelho)
 
@@ -40,8 +43,9 @@ versão **mobile touch screen do Devuan**, sem systemd, voltada ao
 | Touchscreen FocalTech FT8006S_AA SPI | ✅ toque funcionando na UI | `kernel/cebu-dsbj/0004` (SPI **v1.1.1**), dmesg `FocalTech FT8006S_AA touchscreen ready`, `input: fts_ts` |
 | Console USB ACM + rede USB ECM (SSH/transferência) | ✅ | `ttyGS0` (`/dev/cu.usbmodem*`), `usb0` `192.168.7.1/24`, SSH por IPv6 link-local |
 | Remoção completa do Android + slot A/B persistente | ✅ | `super`, `metadata`, `misc`, `recovery_*`, `boot_a`, `dtbo_*` descartados; vbmeta Linux mínima; `boot_b` GPT *successful* (`mark-boot-successful.py`) |
-| Wi‑Fi/BT (WCN3990/3950), áudio (LPASS/WCD937x/AW88258), sensores (SSC), GPS (QMI LOC), Type‑C/carga, suspensão (`s2idle`) com painel OK | ✅ | `docs/STATUS.md`, evidências 28–29/12 |
-| Apps móveis: PWAs (Epiphany), Flatpak/Flathub, UI pt‑BR (ABNT2, fuso SP, relógio 24 h), IA local (llama.cpp, Qwen2.5‑1.5B ~7 tok/s) | ✅ | `docs/APPS.md`, `docs/UI.md`, `docs/AI.md`, `docs/evidence/phone-status-2026-12-29-apps-ui-ai-modem.txt` |
+| Wi‑Fi/BT (WCN3990/3950), áudio (LPASS/WCD937x/AW88258), sensores (SSC), Type‑C/carga, suspensão (`s2idle`) com painel OK | ✅ | `docs/STATUS.md`, evidências 28–29/12 |
+| UI leve em pt‑BR (ABNT2, fuso SP, relógio 24 h, animações off) com 6 apps essenciais no grid; base para instalar apps sob demanda (apt + Flatpak/Flathub sem apps) | ✅ | `docs/UI.md`, `docs/APPS.md`, `docs/evidence/phone-status-2026-12-29-cleanup.txt` |
+| GPS/GeoClue | 🟡 instalado, **desligado por padrão** (religar em `docs/APPS.md`) | `docs/STATUS.md`, `docs/APPS.md` |
 | Modem/telefonia | 🟡 crash do Wi‑Fi corrigido; sem SIM/dados | `docs/MODEM.md` (init com `sleep 3` + `/var/lib/tqftpserv/datablock`) |
 | Câmera (CAMSS/CCI prontos, sem drivers de sensor) e impressão digital FPC1020 | ⏳ | `docs/CAMERA.md`, `docs/FINGERPRINT.md` |
 
@@ -143,8 +147,8 @@ mobile/
   build.sh                     # build reproduzível via Docker arm64
   docker/builder.Dockerfile    # ambiente de build (debootstrap + keyring oficial Devuan)
   docker/devuan-archive-keyring.gpg
-  packages/mobile.list         # Phosh 0.46 + apps touch + ferramentas
-  packages/cebu.list           # firmware qcom/misc para SM6115
+  packages/mobile.list         # Phosh 0.46 enxuto + apps essenciais + ferramentas (sem apps de terceiros/IA)
+  packages/cebu.list           # firmware qcom/misc + rede + Flatpak base (sem apps) para SM6115
   packages/rootfs.manifest     # manifesto de versões exatas (gerado no build)
   scripts/build-rootfs.sh      # debootstrap + apt + overlay + empacotamento
   scripts/lib-phone.sh         # funções adb/chroot
@@ -167,7 +171,7 @@ README.arm-sdk.md              # README original do arm-sdk
 ## Credenciais padrão do rootfs
 
 - `root` / `toor`
-- `devuan` / `devuan` (grupos: `sudo`, `video`, `render`, `input`, `audio`, `netdev`, `plugdev`, `bluetooth`, `dialout`)
+- `devuan` / `1234` (grupos: `sudo`, `video`, `render`, `input`, `audio`, `netdev`, `plugdev`, `bluetooth`, `dialout`; `sudo` pede `1234`)
 
 Troque com `passwd` antes de qualquer uso em rede.
 

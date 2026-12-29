@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=GPS (teste)
-Comment=Mostra a posicao do GeoClue/GNSS em texto
-Exec=/usr/local/bin/devuan-mobile-gps-test
-Icon=mark-location-symbolic
-Terminal=true
-Categories=Utility;
-NoDisplay=true

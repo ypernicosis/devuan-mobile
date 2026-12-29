@@ -34,6 +34,9 @@ export XDG_SESSION_DESKTOP=phosh
 export XDG_DATA_DIRS="${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:/var/lib/flatpak/exports/share:$HOME/.local/share/flatpak/exports/share"
 export WLR_BACKENDS="${WLR_BACKENDS:-drm,libinput}"
 export LIBSEAT_BACKEND="${LIBSEAT_BACKEND:-seatd}"
+# Interface leve: nao carrega a ponte de acessibilidade AT-SPI por app GTK.
+# Remova esta linha se um dia usar leitor de tela.
+export NO_AT_BRIDGE=1
 
 PHOC_INI=/etc/phosh/phoc.ini
 [ -f "$PHOC_INI" ] || PHOC_INI=/usr/share/phosh/phoc.ini

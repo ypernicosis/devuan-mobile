@@ -1,0 +1,115 @@
+# Estado final pós-limpeza — 29/12/2026 (boot limpo, autosuspend ativo, sem swap)
+# Coletado no aparelho em 20:53 UTC após remover navegador/PWAs/Google/WhatsApp/IA/apps não essenciais.
+== data / sistema
+ter 29 dez 2026 20:53:05 UTC
+ 17:53:05 up 0 min,  0 users,  load average: 1,18, 0,27, 0,09
+Linux devuan-cebu 7.4.0-rc6-next-20261207-gfe271e886634-dirty #6 SMP PREEMPT_DYNAMIC Tue Dec 29 18:14:04 UTC 2026 aarch64 GNU/Linux
+               total       usada       livre    compart.  buff/cache  disponível
+Mem.:           3587         715        2568         103         542        2872
+Swap:              0           0           0
+swaps:
+Filename				Type		Size		Used		Priority
+df /: /dev/mmcblk0p77  104G  7,5G   97G   8% /
+boot_b fix checks:
+[    0.468078] pm8941-pwrkey 1c40000.spmi:pmic@0:pon@800:pwrkey: long-press reset enabled: s1=10256 ms s2=2000 ms type=7
+[    1.105766] panel-focaltech-ft8006s 5e94000.dsi.0: prepare (supplies_on=0)
+[    7.125049] remoteproc remoteproc0: remote processor modem is now up
+grace_timer_fatal=0 crash_modem=0
+== sessao / idioma / leveza
+phosh: LANGUAGE=pt_BR:pt:en
+phosh: XDG_SESSION_TYPE=wayland
+phosh: LANG=pt_BR.UTF-8
+phosh: XDG_CURRENT_DESKTOP=Phosh:GNOME
+phosh: NO_AT_BRIDGE=1
+org.gnome.desktop.input-sources sources = [('xkb', 'br')]
+org.gnome.desktop.interface clock-format = '24h'
+org.gnome.desktop.interface clock-show-date = true
+org.gnome.desktop.interface clock-show-weekday = true
+org.gnome.desktop.interface enable-animations = false
+org.gnome.system.location enabled = false
+org.gnome.desktop.datetime automatic-timezone = false
+org.gnome.desktop.session idle-delay = uint32 60
+sm.puri.phosh favorites = ['org.gnome.Calls.desktop', 'sm.puri.Chatty.desktop', 'org.gnome.Contacts.desktop', 'com.raggesilver.BlackBox.desktop']
+locale: pt_BR.utf8  | TZ: America/Sao_Paulo -> /usr/share/zoneinfo/America/Sao_Paulo | XKB: XKBLAYOUT="br"
+autosuspend: -rwxr-xr-x proc=1143 /usr/local/bin/devuan-mobile-autosuspend log="autosuspend: 5 entrada(s); bateria=180s ac=900s once=0"
+greetd=parado gnss=parado xwayland=parado
+== apps visiveis no grid (sem NoDisplay)
+  com.raggesilver.BlackBox.desktop | Black Box
+  mobi.phosh.MobileSettings.desktop | Mobile Settings
+  org.gnome.Calls.desktop | Calls
+  org.gnome.Contacts.desktop | Contacts
+  org.gnome.Settings.desktop | Settings
+  sm.puri.Chatty.desktop | Chats
+== pacotes: presentes/removidos
+chatty=ON gnome-calls=ON gnome-contacts=ON mmsd-tng=ON modemmanager=ON callaudiod=ON blackbox-terminal=ON phosh-core=ON phosh-mobile-settings=ON phosh-osk-stub=ON gnome-control-center=ON flatpak=ON tecla=ON 
+(nenhum AINDA_PRESENTE acima = todos removidos)
+pacotes instalados: 1068
+flatpak remotes: flathub	system  | flatpak apps: 0
+swapfile: ls: não foi possível acessar '/swapfile': Arquivo ou diretório inexistente | fstab swapfile: 0
+mascaras: gnome-keyring.portal gtk.portal phosh.portal phosh-shell.portal wlr.portal.disabled  | org.gnome.OnlineAccounts.service.disabled org.gtk.vfs.GoaVolumeMonitor.service.disabled 
+== IA/PWA/browsers restos em /home/devuan e /usr/share
+ls: não foi possível acessar '/home/devuan/llama.cpp': Arquivo ou diretório inexistente
+ls: não foi possível acessar '/home/devuan/llm.asm': Arquivo ou diretório inexistente
+ls: não foi possível acessar '/home/devuan/models': Arquivo ou diretório inexistente
+ls: não foi possível acessar '/home/devuan/.local/share/devuan-mobile-webapps': Arquivo ou diretório inexistente
+ls: não foi possível acessar '/home/devuan/.config/devuan-mobile-ai': Arquivo ou diretório inexistente
+ls: não foi possível acessar '/home/devuan/.local/state/devuan-mobile-ai': Arquivo ou diretório inexistente
+ls: não foi possível acessar '/home/devuan/.mozilla': Arquivo ou diretório inexistente
+ls: não foi possível acessar '/home/devuan/.cache/epiphany': Arquivo ou diretório inexistente
+ls: não foi possível acessar '/usr/local/bin/devuan-mobile-ai': Arquivo ou diretório inexistente
+ls: não foi possível acessar '/usr/local/bin/devuan-mobile-webapp': Arquivo ou diretório inexistente
+ls: não foi possível acessar '/usr/local/bin/devuan-mobile-gps-test': Arquivo ou diretório inexistente
+ls: não foi possível acessar '/usr/share/applications/devuan-mobile-ai.desktop': Arquivo ou diretório inexistente
+ls: não foi possível acessar '/usr/share/applications/devuan-mobile-gps-test.desktop': Arquivo ou diretório inexistente
+user launchers: 
+session.log 'Could not find application for app-id': 0
+== rede / radio
+Connected to e8:45:8b:b7:71:f7 (on wlan0)
+	SSID: Omenas
+	freq: 5745.0
+modem=running adsp=running cdsp=running 
+ModemManager: rodando | IAs: 0
+== processos (top RSS)
+  232,8 MB phosh
+  129,5 MB phoc
+   77,5 MB phosh-osk-stub
+   57,2 MB gnome-calls
+   44,0 MB evolution-sourc
+   43,7 MB xdg-desktop-por
+   29,4 MB evolution-addre
+   22,3 MB xdg-desktop-por
+   21,6 MB gsd-media-keys
+   20,0 MB gsd-power
+   19,5 MB wireplumber
+   18,6 MB xdg-desktop-por
+   17,8 MB gsd-keyboard
+   17,0 MB udisksd
+   16,4 MB NetworkManager
+   13,6 MB ModemManager
+   12,7 MB gvfs-udisks2-vo
+== info
+== Devuan Mobile ==
+NAME="Devuan Mobile"
+ID=devuan-mobile
+ID_LIKE=devuan
+VERSION="6.0 (Excalibur)"
+VERSION_CODENAME=excalibur
+VERSION_ID=6
+PRETTY_NAME="Devuan Mobile 6.0 (Excalibur)"
+HOME_URL="https://github.com/ypernicosis/devuan-mobile"
+PROFILE=motorola-cebu
+DEVICE="Motorola Moto G9 Power (XT2091-4, SM6115 bengal)"
+UI=Phosh
+
+== Base Devuan ==
+excalibur
+Devuan GNU/Linux 6 (excalibur)
+
+== Init / stack (sem systemd) ==
+systemd: ausente
+  /sbin/init                   /usr/sbin/init
+  /usr/sbin/seatd              /usr/sbin/seatd
+  /usr/sbin/udevd              /usr/sbin/udevd
+  /usr/libexec/elogind         /usr/libexec/elogind
+
+== Sessão móvel ==

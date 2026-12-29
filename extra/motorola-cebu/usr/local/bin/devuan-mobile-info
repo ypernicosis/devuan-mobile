@@ -14,7 +14,7 @@ for b in /sbin/init /lib/sysvinit/init /usr/sbin/seatd /usr/sbin/udevd /usr/libe
 done
 echo
 echo "== Sessão móvel =="
-for p in phosh phoc phrog squeekboard phosh-osk-stub; do
+for p in phosh phoc phosh-osk-stub; do
     v=$(dpkg-query -W -f='${Version}' "$p" 2>/dev/null) && echo "  $p $v"
 done
 echo

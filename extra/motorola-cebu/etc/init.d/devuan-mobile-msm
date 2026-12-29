@@ -99,14 +99,14 @@ start_daemons() {
 		setsid /usr/local/bin/devuan-mobile-sensors-start.sh > /dev/null 2>&1 < /dev/null &
 	fi
 
-	# GPS/GNSS: gnss-bridged (QMI LOC via QRTR) -> NMEA para o GeoClue.
-	# (Iniciado daqui, como os outros daemons, com setsid; o init proprio
-	# nao segurava o processo.)
-	if [ -x /usr/bin/gnss-bridged ] && ! has gnss-bridged; then
-		mkdir -p /run/gnss-bridged /var/lib/gnss-bridged 2>/dev/null || true
-		chmod 755 /run/gnss-bridged 2>/dev/null || true
-		setsid /usr/bin/gnss-bridged run >> "$LOG/gnss-bridged.log" 2>&1 < /dev/null &
-	fi
+	# GPS/GNSS desligado por padrao (interface leve; localizacao desligada).
+	# Para usar Mapas/GPS: instale gnome-maps/geoclue, ative
+	# org.gnome.system.location enabled=true (dconf) e descomente o bloco.
+	# if [ -x /usr/bin/gnss-bridged ] && ! has gnss-bridged; then
+	#	mkdir -p /run/gnss-bridged /var/lib/gnss-bridged 2>/dev/null || true
+	#	chmod 755 /run/gnss-bridged 2>/dev/null || true
+	#	setsid /usr/bin/gnss-bridged run >> "$LOG/gnss-bridged.log" 2>&1 < /dev/null &
+	# fi
 }
 
 stop_daemons() {

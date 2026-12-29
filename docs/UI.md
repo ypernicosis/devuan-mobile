@@ -1,9 +1,10 @@
-# Interface e apps móveis — pesquisa e decisões (28/12/2026)
+# Interface (Phosh enxuto), idioma, teclado e fuso — decisões (28–29/12/2026)
 
 Pesquisa feita para sofisticar o Devuan Mobile (Devuan Excalibur + kernel mainline no
-Moto G9 Power `cebu`) com foco em: **apps com cara de celular** e **ambiente mais leve
-que o GNOME**, o mais leve e funcional possível dentro do que existe empacotado para
-Debian/Devuan arm64.
+Moto G9 Power `cebu`) com foco em: **interface leve**, **idioma pt‑BR/ABNT2/fuso** e
+**compatibilidade para instalar apps sob demanda**. Em 29/12/2026, a pedido do
+usuário, o rootfs foi reduzido ao essencial: sem navegador, PWAs, apps de
+terceiros ou IA pré-instalados (ver seção 2.0 e `docs/APPS.md`).
 
 ## 1. O que os projetos de Linux móvel estão fazendo
 
@@ -28,29 +29,63 @@ móvel nativa" pronta no Debian/Devuan sem systemd**. As alternativas reais são
 4. Lomiri e Plasma Mobile: descartados como padrão por peso (Lomiri ainda exige
    `systemd --user`).
 
-## 2. O que foi feito agora (Phosh enxuto + apps de celular)
+## 2. Phosh enxuto: histórico e estado atual (28–29/12/2026)
 
-### 2.1 Apps removidos (cara de computador)
+### 2.0 Limpeza de 29/12/2026 — estado atual
+
+- **Removidos do aparelho e do overlay/build**: Firefox ESR + `firefox-esr-mobile-config`
+  (não funcionava), Epiphany/WebKitGTK, `gnome-console` (kgx), PWAs YouTube, WhatsApp Web,
+  Instagram, Gmail e Google Maps, helpers `devuan-mobile-webapp`/`devuan-mobile-apps-setup`,
+  IA local (`devuan-mobile-ai`, llama.cpp/TIE, modelos GGUF, configs), `/swapfile` de 2 GiB
+  e `zram-tools`/init `zramswap`, e os apps não essenciais Amberol, Clapper, Loupe,
+  Papers, Portfolio, GNOME Text Editor, Weather, Maps, Clocks, Calculator, Calendar,
+  `powersupply-gtk`, `phosh-tour`, `phosh-antispam`, `htop`, `squeekboard` (fica
+  `phosh-osk-stub`). `gnome-contacts` permanece porque `gnome-calls` e `phosh-core`
+  dependem dele; `tecla` permanece como dependência de `gnome-control-center`.
+- **Base mantida para instalar depois**: `apt` + **Flatpak** com remoto **Flathub**
+  (sistema), porém **sem nenhum app/runtime Flatpak instalado**; `xwayland` instalado
+  mas desligado no `phoc.ini` (o usuário liga se precisar de app X11).
+- **Grid do Phosh** (6 ícones): Black Box, Mobile Settings, Calls, Contatos, Settings e
+  Chats. Dock (`sm.puri.phosh favorites`): Calls, Chats, Contatos e Black Box (sem o
+  Epiphany que ficou órfão).
+- **Leveza adicional**: `enable-animations=false` no dconf; `org.gnome.system.location
+  enabled=false` e `gnss-bridged` não sobe no boot (GPS/GeoClue ficam instalados e
+  desligados; `devuan-mobile-gps-test` removido); `greetd` desabilitado no init (subia
+  um `agreety`/getty extra no VT7, ~11 MB); portal `xdg-desktop-portal-wlr` desativado
+  (processo de ~58 MB; screencast por portal fica indisponível) e ativação D‑Bus de
+  Contas Online/GOA mascarada (~24 MB; `goa-daemon`/`gvfs-goa-volume-monitor` não
+  sobem); `NO_AT_BRIDGE=1` na sessão (sem ponte AT‑SPI por app GTK); polling do
+  `devuan-mobile-bt-audio` com backoff (5 s nos primeiros ~2 min, depois 30 s); sem
+  swap/zram. `phosh`, `phoc`, `phosh-osk-stub`, `gnome-calls`/`evolution-*` (ativados
+  pelo gerenciador de chamadas do Phosh) e portais `phosh`/`gtk` continuam residentes.
+- **Medição pós-limpeza (boot limpo, 29/12, 3.587 MB visíveis)**: ~680–720 MB em uso
+  (~2,9 GB disponíveis), `Swap: 0`; nenhum processo de IA/PWA/Firefox/Epiphany/greetd/
+  portal-wlr/goa; Wi‑Fi e modem OK (`mpss_up` ~7,25 s, 0 crashes). Evidência:
+  `docs/evidence/phone-status-2026-12-29-cleanup.txt`.
+
+### 2.1 Apps removidos em 28/12 (histórico; a maioria saiu de vez em 29/12)
 
 | Antes | Por que saiu | Substituto móvel |
 |---|---|---|
 | `nautilus` | gerenciador de arquivos desktop | **Portfolio** (GTK4/libadwaita, feito para celular) |
 | `eog` (Eye of GNOME) | visualizador desktop | **Loupe** (GNOME 48, adaptativo) |
-| `epiphany-browser` | browser GNOME com UI desktop | **Firefox ESR + `firefox-esr-mobile-config`** (mesmo pacote do postmarketOS/Mobian: CSS e prefs de toque, barra de abas móvel, etc.) |
+| `epiphany-browser` | browser GNOME com UI desktop | Firefox ESR + `firefox-esr-mobile-config` em 28/12; **ambos removidos em 29/12** (sem navegador pré-instalado; instale depois se quiser) |
 | `gnome-console` (kgx) | terminal genérico | **Blackbox Terminal** (GTK4/libadwaita, barra adaptativa) |
 | `lollypop` | player de música pesado (Python/GTK3) | **Amberol** (GTK4/libadwaita, Rust, leve e adaptativo) |
 | `network-manager-gnome` | nm-applet/nm-connection-editor desktop | quick settings de Wi-Fi/rede do próprio Phosh (já funcionando) |
 | metapacote `phosh-full` | puxava avahi-daemon, cups-pk-helper, lollypop, desktop-base, etc. | `phosh-core` + `phosh-phone` + `phosh-pim` + apps escolhidos a dedo |
 
-### 2.2 Apps adicionados (móveis/adaptativos, todos em Debian 13)
+### 2.2 Apps móveis adicionados em 28/12 (o que ficou em 29/12)
 
-`firefox-esr-mobile-config`, `blackbox-terminal`, `amberol` (música), `papers` (PDF),
-`clapper` (vídeo), `gnome-calculator` (calculadora adaptativa), `callaudiod` e `wys`
-(roteamento de áudio de chamadas), `phosh-antispam` (bloqueio de chamadas/spam),
-`iio-sensor-proxy` (sensores IIO) e codecs GStreamer (`libav`, `plugins-ugly`).
-Mantidos por já serem adaptativos: Chatty (SMS/MMS/Matrix/XMPP), GNOME Calls, GNOME
-Contacts, GNOME Calendar, GNOME Clocks, GNOME Weather, GNOME Maps, Loupe, Portfolio,
-GNOME Text Editor, powersupply-gtk, Phosh Mobile Settings/Tour/Plugins, Phrog.
+Em 28/12 foram adicionados Firefox ESR + mobile-config, Amberol, Papers, Clapper,
+GNOME Calculator/Calendar/Clocks/Weather/Maps, Loupe, Portfolio, GNOME Text Editor,
+Blackbox Terminal, `phosh-antispam`, `callaudiod`, `wys`, `iio-sensor-proxy` e codecs
+GStreamer. **Em 29/12 ficaram apenas**: **Blackbox Terminal** (único terminal),
+**Chatty** (SMS/MMS/Matrix/XMPP), **GNOME Calls**, **GNOME Contacts** (dependência de
+Calls/Phosh), `callaudiod`, `wys`, `mmsd-tng`, `iio-sensor-proxy`, codecs GStreamer
+(`libav`, `plugins-ugly`), `phosh-osk-stub` e os componentes do Phosh/Mobile Settings.
+Os demais apps e o navegador foram removidos; `docs/APPS.md` ensina a reinstalar sob
+demanda.
 
 ### 2.3 Sessão Phosh mais leve e corrigida
 
@@ -105,6 +140,13 @@ GNOME Text Editor, powersupply-gtk, Phosh Mobile Settings/Tour/Plugins, Phrog.
   `remoteproc0/1/2` (modem/adsp/cdsp) `running`; `rmtfs`/`tqftpserv` rodando.
 - Screenshot da sessão enxuta (lock screen, 720×1640, `grim` via SSH):
   `docs/evidence/phone-phosh-slim.png`.
+- **Pós-limpeza de 29/12 (boot limpo, sem swap)**: `Mem: usada ~681–715 MB`,
+  `disponível ~2,9 GB`; processos maiores: `phosh` ~230 MB, `phoc` ~129 MB,
+  `phosh-osk-stub` ~77 MB, `gnome-calls --daemon` ~44 MB, `evolution-source-registry`/
+  `addressbook-factory` ~73 MB (ativados por Calls), portais restantes ~30 MB
+  (main+gtk/phosh), `gsd-*`/wireplumber/pipewire ~100 MB. Sem `goa-daemon`,
+  `gnome-contacts`, `greetd`, `xdg-desktop-portal-wlr`, Firefox/Epiphany/PWA/IA.
+  Medição bruta em `docs/evidence/phone-status-2026-12-29-cleanup.txt`.
 
 ## 3. Limitações atuais e próximos passos
 
@@ -141,6 +183,8 @@ O usuário é brasileiro (ABNT2/pt-BR, fuso `America/Sao_Paulo`). O overlay
 | Teclado GNOME/Phosh e OSK | `etc/dconf/db/local.d/00-devuan-mobile` | `[org/gnome/desktop/input-sources]` `sources=[('xkb', 'br')]`, `xkb-options=@as []` |
 | Relógio do Phosh | idem | `[org/gnome/desktop/interface]` `clock-format='24h'`, `clock-show-date=true`, `clock-show-weekday=true` |
 | Fuso automático | idem | `[org/gnome/desktop/datetime]` `automatic-timezone=false` |
+| Animações (interface leve) | idem | `[org/gnome/desktop/interface]` `enable-animations=false` |
+| Localização | idem | `[org/gnome/system/location]` `enabled=false` (padrão; religar GPS em `docs/APPS.md`) |
 
 - No XKB o layout `br` padrão já é **ABNT2**; por isso `XKBVARIANT=""` (não é
   preciso usar a variante `abnt2`). O mesmo vale para o input-source
@@ -190,5 +234,6 @@ sources`, `gsettings get org.gnome.desktop.interface clock-format`,
   ao vivo também.
 - `TZ` não é necessário: glibc/GLib leem `/etc/localtime` (o build agora aponta
   para `America/Sao_Paulo` em vez de UTC).
-- O `build-rootfs.sh` também cria os PWAs iniciais em `/home/devuan` rodando
-  `devuan-mobile-apps-setup` como usuário `devuan` (ver `docs/APPS.md`).
+- O `build-rootfs.sh` **não cria PWAs nem instala apps**; a interface sobe com
+  locale pt‑BR, teclado ABNT2, fuso de São Paulo, relógio 24 h, localização
+  desligada e animações desligadas (ver `docs/APPS.md` para instalar apps depois).

@@ -10,9 +10,11 @@
 # Media1 faltar, reinicia o WirePlumber (o loop de respawn da sessao o traz
 # de volta) e confere; tambem conserta depois de retomar da suspensao.
 i=0
+checks=0
 restarts=0
 while :; do
 	i=$((i + 1))
+	checks=$((checks + 1))
 	if [ -d /sys/class/bluetooth/hci0 ] && \
 	   timeout 3 hciconfig hci0 2>/dev/null | grep -q "UP RUNNING" && \
 	   timeout 3 busctl --system get-property org.bluez /org/bluez/hci0 \
@@ -30,5 +32,11 @@ while :; do
 			continue
 		fi
 	fi
-	sleep 5
+	# Checagem rapida nos primeiros ~2 min (hci0 sobe ~25-45 s apos o boot);
+	# depois, regime estavel para nao acordar a CPU a cada 5 s.
+	if [ "$checks" -lt 24 ]; then
+		sleep 5
+	else
+		sleep 30
+	fi
 done

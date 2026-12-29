@@ -131,7 +131,7 @@ O script:
 Dentro do chroot:
 
 - rootfs: `Devuan GNU/Linux 6 (excalibur)`, init `sysvinit-core`, **sem systemd**;
-- `phosh 0.46`, `phoc 0.46`, `phosh-osk-stub 0.46`, `squeekboard 1.43`, `phrog 0.46`;
+- `phosh 0.46`, `phoc 0.46`, `phosh-osk-stub 0.46`, `phrog 0.46` (dependência do `phosh-core`; `squeekboard` não é mais instalado);
 - rede: a rede do Android não é automaticamente herdada no chroot (o `resolv.conf` do
   rootfs não aponta para o DNS do `netd`); Wi-Fi/Bluetooth exigem o kernel/firmware
   mainline, então não funcionam neste modo.

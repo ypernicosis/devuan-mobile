@@ -19,7 +19,5 @@ dnsmasq-base
 network-manager-config-connectivity-debian
 e2fsprogs
 dconf-cli
-epiphany-browser
-gnome-console
 flatpak
 locales

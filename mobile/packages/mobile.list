@@ -1,61 +1,70 @@
-# Devuan Mobile - stack móvel Phosh (Devuan Excalibur / arm64)
+# Devuan Mobile - base minima para o celular (Phosh 0.46, Devuan Excalibur / arm64)
 # Instalado com --no-install-recommends por mobile/scripts/build-rootfs.sh
 #
-# Curadoria inspirada em postmarketOS/Nura, Mobian e LinuxPhoneApps:
-# apenas apps adaptativos (GTK4/libadwaita/libhandy) pensados para tela de
-# celular; os "apps de computador" (Nautilus, Eye of GNOME, Epiphany,
-# GNOME Console, lollypop, nm-applet) foram substituídos pelas
-# alternativas móveis (Portfolio, Loupe, Firefox + mobile-config, Blackbox,
-# Amberol) e por metapacotes explícitos no lugar de phosh-full.
+# Interface leve e aparelho funcional: NENHUM navegador, PWA, app de terceiros
+# (Google/WhatsApp/etc.) ou IA vem pre-instalado. O usuario instala o que
+# quiser depois com `sudo apt install` ou Flatpak/Flathub (docs/APPS.md).
+# Mantidos: shell Phosh, telefone/SMS/contatos (Calls, Chatty, Contacts e
+# dependencias mmsd-tng/callaudiod), configuracoes, UM terminal (Black Box),
+# rede/audio/sensores e ferramentas de manutencao. GPS/GeoClue ficam
+# instalados mas desligados por padrao (docs/UI.md e docs/APPS.md).
 
-# --- Shell móvel (Phosh) ---
+# --- Shell movel (Phosh) ---
 phosh-core
-phosh-phone
-phosh-pim
 phosh-mobile-settings
 phosh-mobile-tweaks
-phosh-tour
-phosh-plugins
-phosh-antispam
-phrog
-squeekboard
 phosh-osk-stub
 
-# --- Aplicativos de toque (GTK4/libadwaita adaptativos) ---
-firefox-esr
-firefox-esr-mobile-config
+# --- Telefone, SMS e contatos (essenciais) ---
 chatty
 gnome-calls
 gnome-contacts
-gnome-calendar
-gnome-weather
-gnome-maps
-gnome-clocks
-gnome-calculator
-loupe
-portfolio-filemanager
-blackbox-terminal
-gnome-text-editor
-amberol
-papers
-clapper
-powersupply-gtk
+mmsd-tng
+callaudiod
+wys
 
-# --- Wayland / sessão / portais ---
+# --- Terminal unico ---
+blackbox-terminal
+
+# --- Wayland / sessao / portais ---
 seatd
 xdg-desktop-portal-gtk
 xdg-desktop-portal-wlr
 xwayland
 wlr-randr
 
-# --- Áudio em chamadas / sensores / codecs ---
-callaudiod
-wys
+# --- Audio em chamadas / sensores / codecs ---
 iio-sensor-proxy
 gstreamer1.0-libav
 gstreamer1.0-plugins-ugly
 
-# --- Diagnóstico e entrada (touchscreen / DRM / GPU) ---
+# --- Rede, som, energia e conectividade ---
+bluez
+feedbackd-device-themes
+alsa-ucm-conf
+
+# --- Fontes e tema ---
+fonts-noto-core
+fonts-noto-color-emoji
+fonts-dejavu-core
+adwaita-icon-theme
+gnome-themes-extra
+sound-theme-phosh
+
+# --- Utilitarios base e manutencao ---
+sudo
+openssh-server
+curl
+wget
+nano
+less
+procps
+iproute2
+iputils-ping
+ca-certificates
+gnupg
+
+# --- Diagnostico (CLI, nao sobe no boot) ---
 udev
 eudev
 libinput-tools
@@ -70,30 +79,7 @@ grim
 wtype
 wl-clipboard
 
-# --- Rede, som, energia e conectividade ---
-bluez
-zram-tools
-feedbackd-device-themes
-alsa-ucm-conf
-
-# --- Fontes e tema ---
-fonts-noto-core
-fonts-noto-color-emoji
-fonts-dejavu-core
-adwaita-icon-theme
-gnome-themes-extra
-sound-theme-phosh
-
-# --- Utilitários base ---
-sudo
-openssh-server
-curl
-wget
-nano
-htop
-less
-procps
-iproute2
-iputils-ping
-ca-certificates
-gnupg
+# --- GPS/GeoClue opcionais (desligados por padrao; uteis ao instalar Mapas) ---
+geoclue-2.0
+gir1.2-geoclue-2.0
+python3-gi
